@@ -1,12 +1,25 @@
-import { defineEventHandler } from 'h3'
+import { createError, defineEventHandler } from 'h3'
 import { useRuntimeConfig } from 'nitropack/runtime'
 
 import { getAdapter, type ProviderConfig } from '../../utils/providerAdapters'
 import { sanitizeProvider } from '../../utils/diagnosticsRedaction'
 
-export default defineEventHandler(async () => {
-  const runtimeConfig = useRuntimeConfig()
-  const rawProviders = (runtimeConfig.openFeature as { providers?: unknown } | undefined)?.providers
+type DiagnosticsRuntimeConfig = {
+  providers?: unknown
+  diagnostics?: { enabled?: boolean }
+}
+
+export default defineEventHandler(async (event) => {
+  const runtimeConfig = useRuntimeConfig(event)
+  const moduleConfig = runtimeConfig.openFeature as DiagnosticsRuntimeConfig | undefined
+
+  // Checked per request (not only at build time) so a runtime override such as
+  // NUXT_OPEN_FEATURE_DIAGNOSTICS_ENABLED=false turns the route off.
+  if (moduleConfig?.diagnostics?.enabled === false) {
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  }
+
+  const rawProviders = moduleConfig?.providers
   const providers = Array.isArray(rawProviders) ? (rawProviders as ProviderConfig[]) : []
   const flagsByProvider = await Promise.all(
     providers.map(async (provider) => {

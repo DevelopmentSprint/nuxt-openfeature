@@ -34,6 +34,12 @@ Configure Flagsmith, PostHog, Vercel Flags, environment variables or static flag
 ::
 
 ::u-page-section
+  :::warning{title="Deprecated endpoint defaults"}
+  The open defaults for `GET {flagRouteBase}/:key` and the diagnostics route are deprecated and become secure in the next minor release. Set `restrictKeyEndpoint` and `diagnostics.enabled` now. See [Upgrading](/getting-started/upgrading).
+  :::
+::
+
+::u-page-section
 #features
   :::u-page-feature
   ---

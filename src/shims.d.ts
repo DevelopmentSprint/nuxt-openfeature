@@ -21,7 +21,8 @@ declare module '#imports' {
 
 declare module 'nitropack/runtime' {
   export const defineNitroPlugin: (plugin: () => unknown) => unknown
-  export const useRuntimeConfig: () => RuntimeConfigShape
+  // Pass the request event so request-scoped runtime config overrides apply.
+  export const useRuntimeConfig: (event?: import('h3').H3Event) => RuntimeConfigShape
 }
 
 declare function defineNuxtConfig(config: Record<string, unknown>): Record<string, unknown>

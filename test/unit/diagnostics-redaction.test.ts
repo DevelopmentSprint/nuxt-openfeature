@@ -75,3 +75,10 @@ describe('diagnostics sanitizeProvider', () => {
     expect(sanitized).not.toHaveProperty('flags')
   })
 })
+
+describe('sanitizeProvider configured flag', () => {
+  it('reports configured=false for empty option objects', async () => {
+    const { sanitizeProvider } = await import('../../src/runtime/server/utils/diagnosticsRedaction')
+    expect(sanitizeProvider({ type: 'flagsmith', options: {}, providerOptions: {} }).configured).toBe(false)
+  })
+})

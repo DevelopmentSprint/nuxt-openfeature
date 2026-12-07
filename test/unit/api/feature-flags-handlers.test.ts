@@ -5,7 +5,6 @@ const evaluateFeatureFlag = vi.fn()
 const getFeatureFlagContext = vi.fn()
 const getRouterParam = vi.fn()
 const getQuery = vi.fn()
-const useRuntimeConfigImports = vi.fn()
 const useRuntimeConfigNitro = vi.fn()
 const getAdapter = vi.fn()
 const sanitizeProvider = vi.fn()
@@ -24,12 +23,8 @@ vi.mock('../../../src/runtime/server/utils/featureFlags', () => ({
   getFeatureFlagContext: (...args: unknown[]) => getFeatureFlagContext(...args)
 }))
 
-vi.mock('#imports', () => ({
-  useRuntimeConfig: () => useRuntimeConfigImports()
-}))
-
 vi.mock('nitropack/runtime', () => ({
-  useRuntimeConfig: () => useRuntimeConfigNitro()
+  useRuntimeConfig: (...args: unknown[]) => useRuntimeConfigNitro(...args)
 }))
 
 vi.mock('../../../src/runtime/server/utils/providerAdapters', async () => {
@@ -51,8 +46,7 @@ beforeEach(() => {
   getFeatureFlagContext.mockReset().mockReturnValue(undefined)
   getRouterParam.mockReset()
   getQuery.mockReset().mockReturnValue({})
-  useRuntimeConfigImports.mockReset()
-  useRuntimeConfigNitro.mockReset()
+  useRuntimeConfigNitro.mockReset().mockReturnValue({})
   getAdapter.mockReset()
   sanitizeProvider.mockReset().mockImplementation(p => p)
 })
@@ -72,7 +66,7 @@ describe('GET /api/feature-flags/:key handler', () => {
     const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
     const result = await handler(stubEvent)
     expect(result).toEqual({ enabled: true })
-    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', false, undefined)
+    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', false, undefined, { timeoutMs: 750 })
   })
 
   it("treats query default='true' as boolean true", async () => {
@@ -81,7 +75,7 @@ describe('GET /api/feature-flags/:key handler', () => {
     evaluateFeatureFlag.mockResolvedValueOnce(true)
     const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
     await handler(stubEvent)
-    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', true, undefined)
+    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', true, undefined, { timeoutMs: 750 })
   })
 
   it("treats query default='1' / '0' as boolean true/false", async () => {
@@ -91,11 +85,11 @@ describe('GET /api/feature-flags/:key handler', () => {
 
     getQuery.mockReturnValueOnce({ default: '1' })
     await handler(stubEvent)
-    expect(evaluateFeatureFlag).toHaveBeenLastCalledWith('my-flag', true, undefined)
+    expect(evaluateFeatureFlag).toHaveBeenLastCalledWith('my-flag', true, undefined, { timeoutMs: 750 })
 
     getQuery.mockReturnValueOnce({ default: '0' })
     await handler(stubEvent)
-    expect(evaluateFeatureFlag).toHaveBeenLastCalledWith('my-flag', false, undefined)
+    expect(evaluateFeatureFlag).toHaveBeenLastCalledWith('my-flag', false, undefined, { timeoutMs: 750 })
   })
 
   it('treats boolean query default values directly', async () => {
@@ -104,7 +98,7 @@ describe('GET /api/feature-flags/:key handler', () => {
     evaluateFeatureFlag.mockResolvedValueOnce(true)
     const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
     await handler(stubEvent)
-    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', false, undefined)
+    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', false, undefined, { timeoutMs: 750 })
   })
 
   it('falls back to false when query default is an unrecognized string', async () => {
@@ -113,7 +107,7 @@ describe('GET /api/feature-flags/:key handler', () => {
     evaluateFeatureFlag.mockResolvedValueOnce(false)
     const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
     await handler(stubEvent)
-    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', false, undefined)
+    expect(evaluateFeatureFlag).toHaveBeenCalledWith('my-flag', false, undefined, { timeoutMs: 750 })
   })
 
   it('forwards the resolved context object to evaluateFeatureFlag', async () => {
@@ -122,13 +116,54 @@ describe('GET /api/feature-flags/:key handler', () => {
     evaluateFeatureFlag.mockResolvedValueOnce(true)
     const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
     await handler(stubEvent)
-    expect(evaluateFeatureFlag).toHaveBeenCalledWith('flag-ctx', false, { targetingKey: 'u1', tenant: 'acme' })
+    expect(evaluateFeatureFlag).toHaveBeenCalledWith('flag-ctx', false, { targetingKey: 'u1', tenant: 'acme' }, { timeoutMs: 750 })
+  })
+})
+
+describe('GET /api/feature-flags/:key restriction (restrictKeyEndpoint)', () => {
+  it('evaluates any key when restrictKeyEndpoint is unset (deprecated default)', async () => {
+    getRouterParam.mockReturnValueOnce('server-only-flag')
+    useRuntimeConfigNitro.mockReturnValueOnce({ openFeature: { publicFlags: {} } })
+    evaluateFeatureFlag.mockResolvedValueOnce(true)
+    const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
+    expect(await handler(stubEvent)).toEqual({ enabled: true })
+  })
+
+  it('returns 404 for a key outside publicFlags when restricted', async () => {
+    getRouterParam.mockReturnValueOnce('server-only-flag')
+    useRuntimeConfigNitro.mockReturnValueOnce({ openFeature: { restrictKeyEndpoint: true, publicFlags: { 'public-flag': false } } })
+    const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
+    await expect(handler(stubEvent)).rejects.toMatchObject({ statusCode: 404 })
+    expect(evaluateFeatureFlag).not.toHaveBeenCalled()
+  })
+
+  it('does not treat prototype keys as public when restricted', async () => {
+    getRouterParam.mockReturnValueOnce('toString')
+    useRuntimeConfigNitro.mockReturnValueOnce({ openFeature: { restrictKeyEndpoint: true, publicFlags: {} } })
+    const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
+    await expect(handler(stubEvent)).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it('evaluates a key listed in publicFlags when restricted', async () => {
+    getRouterParam.mockReturnValueOnce('public-flag')
+    useRuntimeConfigNitro.mockReturnValueOnce({ openFeature: { restrictKeyEndpoint: true, publicFlags: { 'public-flag': false } } })
+    evaluateFeatureFlag.mockResolvedValueOnce(true)
+    const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
+    expect(await handler(stubEvent)).toEqual({ enabled: true })
+  })
+
+  it('passes the request event to useRuntimeConfig', async () => {
+    getRouterParam.mockReturnValueOnce('any')
+    evaluateFeatureFlag.mockResolvedValueOnce(false)
+    const handler = (await import('../../../src/runtime/server/api/feature-flags/[key].get')).default
+    await handler(stubEvent)
+    expect(useRuntimeConfigNitro).toHaveBeenCalledWith(stubEvent)
   })
 })
 
 describe('GET /api/feature-flags handler', () => {
   it('returns an empty flags map when no publicFlags are configured', async () => {
-    useRuntimeConfigImports.mockReturnValueOnce({ openFeature: {} })
+    useRuntimeConfigNitro.mockReturnValueOnce({ openFeature: {} })
     const handler = (await import('../../../src/runtime/server/api/feature-flags/index.get')).default
     const result = await handler(stubEvent)
     expect(result).toEqual({ flags: {} })
@@ -136,7 +171,7 @@ describe('GET /api/feature-flags handler', () => {
   })
 
   it('evaluates every configured public flag with a 750ms timeout budget', async () => {
-    useRuntimeConfigImports.mockReturnValueOnce({
+    useRuntimeConfigNitro.mockReturnValueOnce({
       openFeature: { publicFlags: { 'flag-a': true, 'flag-b': 'control' } }
     })
     evaluateFeatureFlag
@@ -151,7 +186,7 @@ describe('GET /api/feature-flags handler', () => {
   })
 
   it('falls back to {} when runtimeConfig.openFeature is undefined', async () => {
-    useRuntimeConfigImports.mockReturnValueOnce({})
+    useRuntimeConfigNitro.mockReturnValueOnce({})
     const handler = (await import('../../../src/runtime/server/api/feature-flags/index.get')).default
     expect(await handler(stubEvent)).toEqual({ flags: {} })
   })
@@ -201,6 +236,21 @@ describe('GET /api/feature-flags/diagnostics handler', () => {
       { type: 'unknown-provider', flags: [] }
     ])
     expect(sanitizeProvider).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns 404 when diagnostics.enabled is false', async () => {
+    useRuntimeConfigNitro.mockReturnValueOnce({ openFeature: { diagnostics: { enabled: false }, providers: [] } })
+    const handler = (await import('../../../src/runtime/server/api/feature-flags/diagnostics.get')).default
+    await expect(handler(stubEvent)).rejects.toMatchObject({ statusCode: 404 })
+    expect(getAdapter).not.toHaveBeenCalled()
+  })
+
+  it('serves diagnostics when diagnostics.enabled is true', async () => {
+    useRuntimeConfigNitro.mockReturnValueOnce({ openFeature: { diagnostics: { enabled: true } } })
+    const handler = (await import('../../../src/runtime/server/api/feature-flags/diagnostics.get')).default
+    const result = await handler(stubEvent)
+    expect(result.flagsByProvider).toEqual([])
+    expect(useRuntimeConfigNitro).toHaveBeenCalledWith(stubEvent)
   })
 
   it('treats non-array providers field as empty', async () => {

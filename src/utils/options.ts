@@ -20,6 +20,8 @@ export const normalizeFlagRouteBase = (value?: string): string => {
 export type NormalizedOpenFeatureOptions = {
   runtime: Required<Pick<OpenFeatureModuleOptions, 'providers' | 'publicFlags'>> & {
     flagRouteBase: string
+    diagnostics: { enabled: boolean }
+    restrictKeyEndpoint: boolean
   }
   public: {
     flagRouteBase: string
@@ -41,7 +43,12 @@ export const normalizeOpenFeatureOptions = (
     runtime: {
       providers,
       publicFlags: moduleOptions.publicFlags ?? existingRuntimeOptions?.publicFlags ?? {},
-      flagRouteBase
+      flagRouteBase,
+      // Deprecated open defaults; the next minor release flips both.
+      diagnostics: {
+        enabled: moduleOptions.diagnostics?.enabled ?? existingRuntimeOptions?.diagnostics?.enabled ?? true
+      },
+      restrictKeyEndpoint: moduleOptions.restrictKeyEndpoint ?? existingRuntimeOptions?.restrictKeyEndpoint ?? false
     },
     public: {
       flagRouteBase,
@@ -60,7 +67,8 @@ export const normalizeOpenFeatureOptions = (
  *   FIRST and win under `FirstMatchStrategy`. Parent layers act as fallbacks.
  * - `publicFlags`: merged; on a key collision the layer nearer the app wins.
  *   `undefined` when no layer defines any, so existing runtime config is kept.
- * - `flagRouteBase`, `clientContext`: the first layer that defines one wins.
+ * - `flagRouteBase`, `clientContext`, `diagnostics.enabled`,
+ *   `restrictKeyEndpoint`: the first layer that defines one wins.
  */
 export const mergeOpenFeatureLayerOptions = (
   layered: ReadonlyArray<OpenFeatureModuleOptions | undefined>
@@ -69,6 +77,8 @@ export const mergeOpenFeatureLayerOptions = (
   let mergedPublicFlags: OpenFeatureModuleOptions['publicFlags']
   let mergedFlagRouteBase: string | undefined
   let mergedClientContext: OpenFeatureClientContextOptions | undefined
+  let mergedDiagnosticsEnabled: boolean | undefined
+  let mergedRestrictKeyEndpoint: boolean | undefined
 
   for (const layer of layered) {
     if (!layer) continue
@@ -81,13 +91,17 @@ export const mergeOpenFeatureLayerOptions = (
     }
     mergedFlagRouteBase ??= layer.flagRouteBase || undefined
     mergedClientContext ??= layer.clientContext
+    mergedDiagnosticsEnabled ??= layer.diagnostics?.enabled
+    mergedRestrictKeyEndpoint ??= layer.restrictKeyEndpoint
   }
 
   return {
     providers,
     publicFlags: mergedPublicFlags,
     flagRouteBase: mergedFlagRouteBase,
-    ...(mergedClientContext ? { clientContext: mergedClientContext } : {})
+    ...(mergedClientContext ? { clientContext: mergedClientContext } : {}),
+    ...(mergedDiagnosticsEnabled !== undefined ? { diagnostics: { enabled: mergedDiagnosticsEnabled } } : {}),
+    ...(mergedRestrictKeyEndpoint !== undefined ? { restrictKeyEndpoint: mergedRestrictKeyEndpoint } : {})
   }
 }
 
@@ -118,6 +132,35 @@ export const readLayerOpenFeatureOptions = (
     return keyed
   }
   return mergeOpenFeatureLayerOptions([...inline, keyed])
+}
+
+/**
+ * The open endpoint defaults are deprecated and flip to secure defaults in the
+ * next minor release. Warn on every build that relies on them so the change
+ * is never a surprise.
+ */
+export const warnDeprecatedEndpointDefaults = (
+  options: OpenFeatureModuleOptions,
+  existingRuntime: OpenFeatureModuleOptions,
+  flagRouteBase: string,
+  logger: { warn: (message: string) => void }
+): void => {
+  if ((options.diagnostics?.enabled ?? existingRuntime.diagnostics?.enabled) === undefined) {
+    logger.warn(
+      `DEPRECATED: ${flagRouteBase}/diagnostics is served without authentication because `
+      + '`openFeature.diagnostics.enabled` is not set. The next minor release disables it outside '
+      + 'development by default. Set `diagnostics: { enabled: false }` (recommended for production) '
+      + 'or `true` to keep it, and protect it with your own middleware.'
+    )
+  }
+  if ((options.restrictKeyEndpoint ?? existingRuntime.restrictKeyEndpoint) === undefined) {
+    logger.warn(
+      `DEPRECATED: ${flagRouteBase}/:key evaluates any flag your providers know, including ones `
+      + 'not in `publicFlags`, because `openFeature.restrictKeyEndpoint` is not set. The next minor '
+      + 'release defaults it to `true`. Set `restrictKeyEndpoint: true` (recommended) or `false` to keep '
+      + 'the current behaviour.'
+    )
+  }
 }
 
 export { DEFAULT_FLAG_ROUTE_BASE }

@@ -1,9 +1,10 @@
 import { defineEventHandler } from 'h3'
+import { useRuntimeConfig } from 'nitropack/runtime'
+
 import { evaluateFeatureFlag, getFeatureFlagContext, type FeatureFlagValue } from '../../utils/featureFlags'
-import { useRuntimeConfig } from '#imports'
 
 export default defineEventHandler(async (event) => {
-  const runtimeConfig = useRuntimeConfig()
+  const runtimeConfig = useRuntimeConfig(event)
   const context = getFeatureFlagContext(event)
   const publicFlags = (runtimeConfig.openFeature as { publicFlags?: Record<string, FeatureFlagValue> } | undefined)
     ?.publicFlags ?? {}

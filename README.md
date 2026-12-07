@@ -12,6 +12,14 @@ Configure Flagsmith, PostHog, Vercel Flags, environment variables or static flag
 
 **[Read the documentation](https://developmentsprint.github.io/nuxt-openfeature/)**
 
+> [!WARNING]
+> **Deprecated defaults.** `GET {flagRouteBase}/:key` evaluates any flag and the
+> diagnostics route is served without authentication by default. Both defaults
+> are deprecated and become secure in the next minor release. Set
+> `restrictKeyEndpoint: true` and `diagnostics: { enabled: false }` (or `true`
+> behind your own auth) now. See the
+> [upgrade guide](https://developmentsprint.github.io/nuxt-openfeature/getting-started/upgrading).
+
 ## Quick start
 
 Install the module and its peer dependencies:
