@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import type { H3Event } from 'h3'
@@ -165,5 +165,70 @@ describe('readOpenFeatureContextHeaders', () => {
       'x-of-ctx-sha256': sha256Hex(json)
     })
     expect(readOpenFeatureContextHeaders(event)).toEqual({ traits: { plan: 'pro' } })
+  })
+
+  it('strips targetingKey and prototype keys from client traits', () => {
+    const json = '{"targetingKey":"user-1","traits":{"targetingKey":"victim-id","__proto__":{"admin":true},"constructor":"x","prototype":"y","plan":"pro"}}'
+    const event = eventWithHeaders({
+      'x-of-ctx': encodePayload(json),
+      'x-of-ctx-enc': ENCODING,
+      'x-of-ctx-sha256': sha256Hex(json)
+    })
+    const result = readOpenFeatureContextHeaders(event)
+    expect(result).toEqual({ targetingKey: 'user-1', traits: { plan: 'pro' } })
+    expect(Object.keys(result?.traits ?? {})).toEqual(['plan'])
+  })
+})
+
+describe('readOpenFeatureContextHeaders hardening', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('rejects a gzip bomb whose decompressed size exceeds the cap', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // ~1 MB of zeros compresses to about 1 KB: well under the header limit.
+    const bomb = 'a'.repeat(1024 * 1024)
+    const event = eventWithHeaders({
+      'x-of-ctx': encodePayload(bomb),
+      'x-of-ctx-enc': ENCODING,
+      'x-of-ctx-sha256': sha256Hex(bomb)
+    })
+    expect(() => readOpenFeatureContextHeaders(event)).toThrow(/too large/i)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Rejected'), { reason: 'decompressed-too-large' })
+  })
+
+  it.each(['1abc', '1.5', '+1', ' 1'])('rejects a non-digit chunk count (%s)', (count) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const event = eventWithHeaders({
+      'x-of-ctx-chunks': count,
+      'x-of-ctx-0': 'abc',
+      'x-of-ctx-enc': ENCODING,
+      'x-of-ctx-sha256': 'abc'
+    })
+    expect(() => readOpenFeatureContextHeaders(event)).toThrow(/Invalid feature flag context chunks/i)
+  })
+
+  it('rejects characters outside the base64url alphabet before decoding', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const event = eventWithHeaders({
+      'x-of-ctx': 'abc$%^',
+      'x-of-ctx-enc': ENCODING,
+      'x-of-ctx-sha256': 'abc'
+    })
+    expect(() => readOpenFeatureContextHeaders(event)).toThrow(/Invalid feature flag context payload/i)
+    expect(warn).toHaveBeenCalledWith(expect.any(String), { reason: 'invalid-characters' })
+  })
+
+  it('logs only a reason code, never header contents', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const json = JSON.stringify({ targetingKey: 'secret-user@example.com' })
+    const event = eventWithHeaders({
+      'x-of-ctx': encodePayload(json),
+      'x-of-ctx-enc': ENCODING,
+      'x-of-ctx-sha256': 'deadbeef'
+    })
+    expect(() => readOpenFeatureContextHeaders(event)).toThrow(/hash mismatch/i)
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-user')
   })
 })
