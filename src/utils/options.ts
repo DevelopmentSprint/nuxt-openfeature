@@ -2,14 +2,18 @@ import type { OpenFeatureClientContextOptions, OpenFeatureModuleOptions, OpenFea
 
 const DEFAULT_FLAG_ROUTE_BASE = '/api/feature-flags'
 
-const trimSlash = (value: string): string => value.replace(/\/$/, '')
+const trimSlashes = (value: string): string => value.replace(/\/+$/, '')
 
+/**
+ * Normalize the route base: leading slash enforced, every trailing slash
+ * removed. A root mount (`'/'`) would make `/:key` swallow every app page, so
+ * it falls back to the default.
+ */
 export const normalizeFlagRouteBase = (value?: string): string => {
-  if (!value || !value.trim()) {
+  const trimmed = trimSlashes(value?.trim() ?? '')
+  if (!trimmed) {
     return DEFAULT_FLAG_ROUTE_BASE
   }
-
-  const trimmed = trimSlash(value.trim())
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`
 }
 
@@ -48,44 +52,36 @@ export const normalizeOpenFeatureOptions = (
 
 /**
  * Merge `openFeature` config from a layered Nuxt config chain into a single
- * `OpenFeatureModuleOptions`. Input is an ordered array of layer configs from
- * `nuxt.options._layers` (root layer first, app last).
+ * `OpenFeatureModuleOptions`. Input follows `nuxt.options._layers` order:
+ * the app first (index 0), then each extended layer, nearest parent first.
  *
  * Semantics:
- * - `providers`: concatenated in app-first order. The app's providers appear
- *   FIRST in the merged array so they win under `FirstMatchStrategy`. Parent
- *   layers act as fallbacks.
- * - `publicFlags`: deep-merged, child layers win on key collision (app overrides parent).
- * - `flagRouteBase`: last-defined wins (app overrides parent).
+ * - `providers`: concatenated in layer order, so the app's providers come
+ *   FIRST and win under `FirstMatchStrategy`. Parent layers act as fallbacks.
+ * - `publicFlags`: merged; on a key collision the layer nearer the app wins.
+ *   `undefined` when no layer defines any, so existing runtime config is kept.
+ * - `flagRouteBase`, `clientContext`: the first layer that defines one wins.
  */
 export const mergeOpenFeatureLayerOptions = (
   layered: ReadonlyArray<OpenFeatureModuleOptions | undefined>
 ): OpenFeatureModuleOptions => {
-  // Walk root → app. Track scalars and publicFlags via child-wins. Stash
-  // providers per-layer so we can reverse to app-first at the end.
-  const providersByLayer: OpenFeatureProviderConfig[][] = []
-  let mergedPublicFlags: OpenFeatureModuleOptions['publicFlags'] = {}
+  const providers: OpenFeatureProviderConfig[] = []
+  let mergedPublicFlags: OpenFeatureModuleOptions['publicFlags']
   let mergedFlagRouteBase: string | undefined
   let mergedClientContext: OpenFeatureClientContextOptions | undefined
 
   for (const layer of layered) {
     if (!layer) continue
-    if (Array.isArray(layer.providers) && layer.providers.length > 0) {
-      providersByLayer.push(layer.providers)
+    if (Array.isArray(layer.providers)) {
+      providers.push(...layer.providers)
     }
     if (layer.publicFlags) {
-      mergedPublicFlags = { ...mergedPublicFlags, ...layer.publicFlags }
+      // Earlier (app-nearer) layers win: spread their values last.
+      mergedPublicFlags = { ...layer.publicFlags, ...mergedPublicFlags }
     }
-    if (layer.flagRouteBase) {
-      mergedFlagRouteBase = layer.flagRouteBase
-    }
-    if (layer.clientContext) {
-      mergedClientContext = layer.clientContext
-    }
+    mergedFlagRouteBase ??= layer.flagRouteBase || undefined
+    mergedClientContext ??= layer.clientContext
   }
-
-  // Reverse so the app's providers (last layer entered) come first.
-  const providers = providersByLayer.reverse().flat()
 
   return {
     providers,
@@ -93,6 +89,35 @@ export const mergeOpenFeatureLayerOptions = (
     flagRouteBase: mergedFlagRouteBase,
     ...(mergedClientContext ? { clientContext: mergedClientContext } : {})
   }
+}
+
+type LayerLike = {
+  config?: {
+    openFeature?: OpenFeatureModuleOptions
+    modules?: unknown[]
+  }
+}
+
+/**
+ * Read one layer's `openFeature` config, including options passed inline in
+ * that layer's `modules` array (`[['@developmentsprint/nuxt-openfeature', {...}]]`).
+ * As in Nuxt's own option resolution, inline options take precedence over the
+ * config key within the same layer.
+ */
+export const readLayerOpenFeatureOptions = (
+  layer: LayerLike,
+  isOwnModule: (entry: unknown) => boolean
+): OpenFeatureModuleOptions | undefined => {
+  const keyed = layer.config?.openFeature
+  const inline = (layer.config?.modules ?? [])
+    .filter((entry): entry is [unknown, OpenFeatureModuleOptions] =>
+      Array.isArray(entry) && isOwnModule(entry[0]) && typeof entry[1] === 'object' && entry[1] !== null)
+    .map(entry => entry[1])
+
+  if (inline.length === 0) {
+    return keyed
+  }
+  return mergeOpenFeatureLayerOptions([...inline, keyed])
 }
 
 export { DEFAULT_FLAG_ROUTE_BASE }
