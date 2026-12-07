@@ -1,6 +1,11 @@
+import type { flagsClient } from '@vercel/flags-core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const VercelProviderCtor = vi.fn(client => ({ __vercel: true, client }))
+// A `function`, not an arrow: the provider calls `new VercelProvider(...)`, and
+// Vitest 4 mocks only support `new` when their implementation is constructible.
+const VercelProviderCtor = vi.fn(function (client: unknown) {
+  return { __vercel: true, client }
+})
 const defaultFlagsClient = { __default: true }
 
 vi.mock('@vercel/flags-core', () => ({
@@ -10,7 +15,7 @@ vi.mock('@vercel/flags-core/openfeature', () => ({
   VercelProvider: VercelProviderCtor
 }))
 
-type FlagsClientLike = Parameters<typeof VercelProviderCtor>[0]
+type FlagsClientLike = typeof flagsClient
 
 describe('Vercel OpenFeature provider — three configuration paths', () => {
   beforeEach(() => {

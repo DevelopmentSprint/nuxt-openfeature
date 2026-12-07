@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const getFeatureFlag = vi.fn()
 const getFeatureFlagPayload = vi.fn()
 const shutdown = vi.fn()
-const PostHogCtor = vi.fn(() => ({ getFeatureFlag, getFeatureFlagPayload, shutdown }))
+// A `function`, not an arrow: the provider calls `new PostHog(...)`, and Vitest 4
+// mocks only support `new` when their implementation is constructible.
+const PostHogCtor = vi.fn(function () {
+  return { getFeatureFlag, getFeatureFlagPayload, shutdown }
+})
 
 vi.mock('posthog-node', () => ({
   PostHog: PostHogCtor

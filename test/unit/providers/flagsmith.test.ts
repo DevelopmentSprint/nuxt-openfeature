@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const FlagsmithCtor = vi.fn()
 const getEnvironmentFlags = vi.fn()
 const close = vi.fn(async () => {})
-const FlagsmithOpenFeatureProviderCtor = vi.fn((sdk: unknown, provider: unknown) => ({ __flagsmith: true, sdk, provider }))
+// Constructor mocks use `function` implementations: Vitest 4 mocks support `new`
+// only when their implementation is constructible, and arrows are not.
+const FlagsmithOpenFeatureProviderCtor = vi.fn(function (sdk: unknown, provider: unknown) {
+  return { __flagsmith: true, sdk, provider }
+})
 
 vi.mock('flagsmith-nodejs', () => ({
   Flagsmith: FlagsmithCtor
@@ -14,7 +18,9 @@ vi.mock('@openfeature/flagsmith-provider', () => ({
 }))
 
 beforeEach(() => {
-  FlagsmithCtor.mockReset().mockImplementation(() => ({ getEnvironmentFlags, close }))
+  FlagsmithCtor.mockReset().mockImplementation(function () {
+    return { getEnvironmentFlags, close }
+  })
   close.mockClear()
   getEnvironmentFlags.mockReset()
   FlagsmithOpenFeatureProviderCtor.mockClear()
