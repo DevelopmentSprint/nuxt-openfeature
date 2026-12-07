@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 
-const useFeatureFlagImpl = vi.fn<(key: string, options?: { defaultValue?: unknown }) => {
+type Getter<T> = () => T
+const useFeatureFlagImpl = vi.fn<(key: Getter<string>, options?: { defaultValue?: Getter<unknown> }) => {
   value: Ref<unknown>
   enabled: Ref<boolean>
   pending: Ref<boolean>
@@ -12,7 +13,7 @@ const useFeatureFlagImpl = vi.fn<(key: string, options?: { defaultValue?: unknow
 }>()
 
 vi.mock('#imports', () => ({
-  useFeatureFlag: (key: string, options?: { defaultValue?: unknown }) => useFeatureFlagImpl(key, options)
+  useFeatureFlag: (key: Getter<string>, options?: { defaultValue?: Getter<unknown> }) => useFeatureFlagImpl(key, options)
 }))
 
 import FeatureFlag from '../../../src/runtime/components/FeatureFlag.vue'
@@ -62,9 +63,17 @@ describe('FeatureFlag component', () => {
     expect(wrapper.find('.fallback-slot').exists()).toBe(false)
   })
 
-  it('forwards name + default to useFeatureFlag', () => {
+  it('forwards name + default to useFeatureFlag as reactive getters', async () => {
     useFeatureFlagImpl.mockReturnValue(stub({ enabled: true, pending: false }))
-    mount(Slotted, { props: { name: 'flag-x', default: true } })
-    expect(useFeatureFlagImpl).toHaveBeenCalledWith('flag-x', { defaultValue: true })
+    const wrapper = mount(Slotted, { props: { name: 'flag-x', default: true } })
+    const [keyGetter, options] = useFeatureFlagImpl.mock.calls[0] ?? []
+    expect(keyGetter?.()).toBe('flag-x')
+    expect(options?.defaultValue?.()).toBe(true)
+
+    // A prop change is visible through the same getters, with no remount.
+    await wrapper.setProps({ name: 'flag-y', default: false })
+    expect(keyGetter?.()).toBe('flag-y')
+    expect(options?.defaultValue?.()).toBe(false)
+    expect(useFeatureFlagImpl).toHaveBeenCalledTimes(1)
   })
 })
