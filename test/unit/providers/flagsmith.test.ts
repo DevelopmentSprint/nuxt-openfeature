@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const FlagsmithCtor = vi.fn()
 const getEnvironmentFlags = vi.fn()
+const close = vi.fn(async () => {})
 const FlagsmithOpenFeatureProviderCtor = vi.fn((sdk: unknown, provider: unknown) => ({ __flagsmith: true, sdk, provider }))
 
 vi.mock('flagsmith-nodejs', () => ({
@@ -13,7 +14,8 @@ vi.mock('@openfeature/flagsmith-provider', () => ({
 }))
 
 beforeEach(() => {
-  FlagsmithCtor.mockReset().mockImplementation(() => ({ getEnvironmentFlags }))
+  FlagsmithCtor.mockReset().mockImplementation(() => ({ getEnvironmentFlags, close }))
+  close.mockClear()
   getEnvironmentFlags.mockReset()
   FlagsmithOpenFeatureProviderCtor.mockClear()
 })
@@ -87,6 +89,21 @@ describe('fetchFlagsmithEnvironmentFlags', () => {
       { key: 'flag-a', enabled: true, value: 'on' },
       { key: 'flag-b', enabled: false, value: null }
     ])
+  })
+
+  it('disables local evaluation and closes the transient client', async () => {
+    getEnvironmentFlags.mockResolvedValueOnce({ flags: {} })
+    const { fetchFlagsmithEnvironmentFlags } = await import('../../../src/runtime/server/plugins/flagsmith')
+    await fetchFlagsmithEnvironmentFlags({ flagsmith: { environmentKey: 'k', enableLocalEvaluation: true } as never })
+    expect(FlagsmithCtor).toHaveBeenCalledWith(expect.objectContaining({ enableLocalEvaluation: false }))
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes the transient client even when fetching flags fails', async () => {
+    getEnvironmentFlags.mockRejectedValueOnce(new Error('upstream down'))
+    const { fetchFlagsmithEnvironmentFlags } = await import('../../../src/runtime/server/plugins/flagsmith')
+    await expect(fetchFlagsmithEnvironmentFlags({ flagsmith: { environmentKey: 'k' } })).rejects.toThrow('upstream down')
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
   it('reads environmentKey from FLAGSMITH_KEY fallback', async () => {

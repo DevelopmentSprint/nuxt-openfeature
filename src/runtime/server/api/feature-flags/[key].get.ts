@@ -1,6 +1,15 @@
-import { defineEventHandler, getQuery, getRouterParam } from 'h3'
+import { createError, defineEventHandler, getQuery, getRouterParam } from 'h3'
+import { useRuntimeConfig } from 'nitropack/runtime'
 
-import { evaluateFeatureFlag, getFeatureFlagContext } from '../../utils/featureFlags'
+import { evaluateFeatureFlag, getFeatureFlagContext, type FeatureFlagValue } from '../../utils/featureFlags'
+
+// Same budget as the batch endpoint, so a slow provider cannot hold a worker.
+const EVALUATION_TIMEOUT_MS = 750
+
+type KeyEndpointRuntimeConfig = {
+  publicFlags?: Record<string, FeatureFlagValue>
+  restrictKeyEndpoint?: boolean
+}
 
 const normalizeBoolean = (value: unknown): boolean | undefined => {
   if (typeof value === 'string') {
@@ -31,11 +40,16 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const config = useRuntimeConfig(event).openFeature as KeyEndpointRuntimeConfig | undefined
+  if (config?.restrictKeyEndpoint && !Object.hasOwn(config.publicFlags ?? {}, flagKey)) {
+    throw createError({ statusCode: 404, statusMessage: 'Feature flag not found' })
+  }
+
   const query = getQuery(event)
   const defaultValue = normalizeBoolean(query.default) ?? false
 
   const context = getFeatureFlagContext(event)
-  const enabled = await evaluateFeatureFlag(flagKey, defaultValue, context)
+  const enabled = await evaluateFeatureFlag(flagKey, defaultValue, context, { timeoutMs: EVALUATION_TIMEOUT_MS })
 
   return {
     enabled

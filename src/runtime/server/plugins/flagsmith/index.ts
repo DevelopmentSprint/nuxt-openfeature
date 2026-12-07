@@ -63,18 +63,27 @@ export const fetchFlagsmithEnvironmentFlags = async (options?: FlagsmithProvider
   const { Flagsmith } = await loadFlagsmithSdk()
   const apiUrl = options?.flagsmith?.apiUrl ?? process.env.FLAGSMITH_URL ?? DEFAULT_FLAGSMITH_URL
 
+  // A short-lived client for one diagnostics request. Local evaluation would
+  // start a polling timer per request, so it is forced off, and the client is
+  // closed afterwards.
   const flagsmith = new Flagsmith({
     ...options?.flagsmith,
     environmentKey,
-    apiUrl
+    apiUrl,
+    enableLocalEvaluation: false
   })
 
-  const flags = await flagsmith.getEnvironmentFlags()
-  const entries = Object.entries(flags.flags)
+  try {
+    const flags = await flagsmith.getEnvironmentFlags()
+    const entries = Object.entries(flags.flags)
 
-  return entries.map(([key, flag]) => ({
-    key,
-    enabled: flag.enabled,
-    value: flag.value as FlagsmithValue | null
-  }))
+    return entries.map(([key, flag]) => ({
+      key,
+      enabled: flag.enabled,
+      value: flag.value as FlagsmithValue | null
+    }))
+  }
+  finally {
+    await flagsmith.close?.()
+  }
 }
