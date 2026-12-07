@@ -97,13 +97,13 @@ describe('PostHog provider — additional coverage', () => {
     expect(o.errorCode).toBe('TARGETING_KEY_MISSING')
   })
 
-  it('returns DEFAULT for string evaluator when SDK returns undefined', async () => {
+  it('returns FLAG_NOT_FOUND for string evaluator when SDK returns undefined', async () => {
     getFeatureFlag.mockResolvedValueOnce(undefined)
     const { buildPosthogProvider } = await import('../../../src/runtime/server/plugins/posthog')
     const provider = await buildPosthogProvider({ posthog: { apiKey: 'phc' } })
 
     const result = await provider.resolveStringEvaluation('flag', 'control', { targetingKey: 'u1' }, NOOP_LOGGER)
-    expect(result).toEqual({ value: 'control', reason: 'DEFAULT' })
+    expect(result).toMatchObject({ value: 'control', reason: 'ERROR', errorCode: 'FLAG_NOT_FOUND' })
   })
 
   it('returns TYPE_MISMATCH for string evaluator when SDK returns a non-string', async () => {
@@ -126,13 +126,13 @@ describe('PostHog provider — additional coverage', () => {
     expect(result.errorMessage).toBe('net')
   })
 
-  it('returns DEFAULT for number evaluator when payload is undefined', async () => {
+  it('returns FLAG_NOT_FOUND for number evaluator when payload is undefined', async () => {
     getFeatureFlagPayload.mockResolvedValueOnce(undefined)
     const { buildPosthogProvider } = await import('../../../src/runtime/server/plugins/posthog')
     const provider = await buildPosthogProvider({ posthog: { apiKey: 'phc' } })
 
     const result = await provider.resolveNumberEvaluation('flag', 99, { targetingKey: 'u1' }, NOOP_LOGGER)
-    expect(result).toEqual({ value: 99, reason: 'DEFAULT' })
+    expect(result).toMatchObject({ value: 99, reason: 'ERROR', errorCode: 'FLAG_NOT_FOUND' })
   })
 
   it('returns TYPE_MISMATCH for number evaluator when payload is non-numeric', async () => {
@@ -155,13 +155,13 @@ describe('PostHog provider — additional coverage', () => {
     expect(result.errorMessage).toBe('boom')
   })
 
-  it('returns DEFAULT for object evaluator when payload is undefined', async () => {
+  it('returns FLAG_NOT_FOUND for object evaluator when payload is undefined', async () => {
     getFeatureFlagPayload.mockResolvedValueOnce(undefined)
     const { buildPosthogProvider } = await import('../../../src/runtime/server/plugins/posthog')
     const provider = await buildPosthogProvider({ posthog: { apiKey: 'phc' } })
 
     const result = await provider.resolveObjectEvaluation('flag', { a: 1 }, { targetingKey: 'u1' }, NOOP_LOGGER)
-    expect(result).toEqual({ value: { a: 1 }, reason: 'DEFAULT' })
+    expect(result).toMatchObject({ value: { a: 1 }, reason: 'ERROR', errorCode: 'FLAG_NOT_FOUND' })
   })
 
   it('returns GENERAL error for object evaluator when SDK throws', async () => {

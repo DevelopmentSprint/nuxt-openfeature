@@ -1,6 +1,6 @@
-import { FirstMatchStrategy, InMemoryProvider, MultiProvider, OpenFeature, type Provider } from '@openfeature/server-sdk'
+import { FirstMatchStrategy, MultiProvider, OpenFeature, type Provider } from '@openfeature/server-sdk'
 
-import { getAdapter, type ProviderConfig } from './providerAdapters'
+import { adapters, getAdapter, type ProviderConfig } from './providerAdapters'
 
 export type ProviderRegistrationConfig = ProviderConfig
 
@@ -25,7 +25,8 @@ const errorMessage = (error: unknown): string =>
 export const buildProvider = async (config: ProviderRegistrationConfig): Promise<Provider> => {
   const adapter = getAdapter(config.type)
   if (!adapter) {
-    return new InMemoryProvider(config.flags ?? {})
+    // Fail loudly: a typo such as 'flagsmth' must not pass as an empty provider.
+    throw new Error(`Unknown OpenFeature provider type "${String(config.type)}". Expected one of: ${Object.keys(adapters).join(', ')}.`)
   }
   return adapter.build(config)
 }

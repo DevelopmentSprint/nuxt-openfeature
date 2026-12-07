@@ -187,6 +187,28 @@ describe('evaluateFeatureFlag dispatch', () => {
     expect(await pending).toBe(false)
   })
 
+  it('clears the timer when evaluation wins the race', async () => {
+    vi.useFakeTimers()
+    getBooleanValue.mockResolvedValueOnce(true)
+    const { evaluateFeatureFlag } = await import('../../src/runtime/server/utils/featureFlags')
+
+    expect(await evaluateFeatureFlag('flag-fast', false, undefined, { timeoutMs: 750 })).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('logs a warning naming the flag when the timeout fallback fires', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    getBooleanValue.mockReturnValueOnce(new Promise(() => {}))
+    const { evaluateFeatureFlag } = await import('../../src/runtime/server/utils/featureFlags')
+
+    const pending = evaluateFeatureFlag('flag-slow', true, undefined, { timeoutMs: 100 })
+    await vi.advanceTimersByTimeAsync(150)
+    expect(await pending).toBe(true)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('timed out'), { flagKey: 'flag-slow', timeoutMs: 100 })
+    warn.mockRestore()
+  })
+
   it('skips the timeout race when timeoutMs is missing or zero', async () => {
     getBooleanValue.mockResolvedValueOnce(true)
     const { evaluateFeatureFlag } = await import('../../src/runtime/server/utils/featureFlags')

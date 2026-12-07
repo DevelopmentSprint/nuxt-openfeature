@@ -64,6 +64,15 @@ const missingTargetingKey = <T>(defaultValue: T): ResolutionDetails<T> => ({
   errorMessage: 'PostHog provider requires evaluation context.targetingKey (mapped to distinctId).'
 })
 
+// FirstMatchStrategy moves to the next provider only on FLAG_NOT_FOUND. A
+// plain DEFAULT result would stop the chain at PostHog.
+const flagNotFound = <T>(defaultValue: T, flagKey: string): ResolutionDetails<T> => ({
+  value: defaultValue,
+  reason: StandardResolutionReasons.ERROR,
+  errorCode: ErrorCode.FLAG_NOT_FOUND,
+  errorMessage: `Flag "${flagKey}" not found in PostHog.`
+})
+
 const errorResult = <T>(defaultValue: T, error: unknown): ResolutionDetails<T> => ({
   value: defaultValue,
   reason: StandardResolutionReasons.ERROR,
@@ -101,7 +110,7 @@ export class PosthogOpenFeatureProvider implements Provider {
     try {
       const value = await this.client.getFeatureFlag(flagKey, context.targetingKey, buildEvaluateOptions(context, this.defaultSendEvents))
       if (value === undefined) {
-        return { value: defaultValue, reason: StandardResolutionReasons.DEFAULT }
+        return flagNotFound(defaultValue, flagKey)
       }
       if (typeof value === 'boolean') {
         return { value, reason: StandardResolutionReasons.TARGETING_MATCH }
@@ -123,7 +132,7 @@ export class PosthogOpenFeatureProvider implements Provider {
     try {
       const value = await this.client.getFeatureFlag(flagKey, context.targetingKey, buildEvaluateOptions(context, this.defaultSendEvents))
       if (value === undefined) {
-        return { value: defaultValue, reason: StandardResolutionReasons.DEFAULT }
+        return flagNotFound(defaultValue, flagKey)
       }
       if (typeof value === 'string') {
         return { value, reason: StandardResolutionReasons.TARGETING_MATCH, variant: value }
@@ -145,7 +154,7 @@ export class PosthogOpenFeatureProvider implements Provider {
     try {
       const payload = await this.client.getFeatureFlagPayload(flagKey, context.targetingKey, undefined, buildEvaluateOptions(context, this.defaultSendEvents))
       if (payload === undefined) {
-        return { value: defaultValue, reason: StandardResolutionReasons.DEFAULT }
+        return flagNotFound(defaultValue, flagKey)
       }
       if (typeof payload === 'number') {
         return { value: payload, reason: StandardResolutionReasons.TARGETING_MATCH }
@@ -167,7 +176,7 @@ export class PosthogOpenFeatureProvider implements Provider {
     try {
       const payload = await this.client.getFeatureFlagPayload(flagKey, context.targetingKey, undefined, buildEvaluateOptions(context, this.defaultSendEvents))
       if (payload === undefined) {
-        return { value: defaultValue, reason: StandardResolutionReasons.DEFAULT }
+        return flagNotFound(defaultValue, flagKey)
       }
       return { value: payload as T, reason: StandardResolutionReasons.TARGETING_MATCH }
     }
