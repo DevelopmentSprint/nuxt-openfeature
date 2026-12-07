@@ -29,6 +29,8 @@ Hard rule: server secrets and provider credentials must never be copied into `ru
 - Server provider plugin: constructs provider(s), initializes OpenFeature client.
 - Server flag utilities: evaluate flags with typed default/fallback behavior.
 - Client context plugin: attaches bounded context headers to flag API requests.
+  Headers are attached only to same-origin requests and never to third-party
+  origins; the set of traits sent is configurable through public options.
 - Context header utilities: shared encoding/decoding and integrity checks.
 
 ## Data Flow
@@ -43,7 +45,12 @@ Hard rule: server secrets and provider credentials must never be copied into `ru
 ## Provider Strategy
 
 - Single provider: evaluate directly against configured provider.
-- Multiple providers: evaluate using explicit first-match strategy.
+- Multiple providers: evaluate using explicit first-match strategy. A provider
+  that does not know a flag must report `FLAG_NOT_FOUND` so evaluation falls
+  through to the next provider.
+- Unknown provider types are rejected at construction (logged and skipped), not
+  silently replaced with an empty provider.
+- Providers are closed when the Nitro server shuts down.
 - No provider: return defaults and keep behavior non-fatal.
 
 ## Failure Semantics
@@ -57,6 +64,13 @@ Hard rule: server secrets and provider credentials must never be copied into `ru
 - No secret leakage via API responses, logs, or public runtime config.
 - Context payload size/chunk limits are enforced server-side.
 - Context integrity is verified prior to use.
+- Decompression output is capped so a small compressed payload cannot expand
+  into an unbounded buffer.
+- Client-supplied traits cannot override reserved keys (`targetingKey`) or
+  prototype keys; trusted server context always wins.
+- Endpoints beyond the public flag map (single-key lookup, diagnostics) can be
+  restricted by configuration. The current open defaults are deprecated and
+  become restricted by default in the next minor release.
 
 ## Test Architecture Requirements
 
