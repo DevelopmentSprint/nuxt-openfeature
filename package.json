@@ -108,7 +108,7 @@
     "eslint-plugin-vue": "^10.13.0",
     "gitleaks-secret-scanner": "^2.1.1",
     "h3": "^1.15.11",
-    "happy-dom": "^20.9.0",
+    "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "nuxt": "^4.7.0",
     "posthog-node": "^5.74.0",
