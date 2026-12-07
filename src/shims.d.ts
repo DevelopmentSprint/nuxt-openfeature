@@ -20,7 +20,10 @@ declare module '#imports' {
 }
 
 declare module 'nitropack/runtime' {
-  export const defineNitroPlugin: (plugin: () => unknown) => unknown
+  export type NitroAppShape = {
+    hooks: { hook: (name: 'close', handler: () => void | Promise<void>) => unknown }
+  }
+  export const defineNitroPlugin: (plugin: (nitroApp: NitroAppShape) => unknown) => unknown
   // Pass the request event so request-scoped runtime config overrides apply.
   export const useRuntimeConfig: (event?: import('h3').H3Event) => RuntimeConfigShape
 }

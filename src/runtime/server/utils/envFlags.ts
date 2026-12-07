@@ -1,4 +1,7 @@
-type FlagValue = boolean | string | number
+// Env values are booleans ('true'/'1', 'false'/'0') or strings. Numbers stay
+// strings: read them with a string default, or use another provider for
+// numeric flags.
+type FlagValue = boolean | string
 
 type FlagDefinition = {
   variants: Record<string, FlagValue>
@@ -58,6 +61,9 @@ export const buildEnvFlags = (envPrefix: string): Record<string, FlagDefinition>
     }
 
     const flagKey = normalizeEnvFlagKey(key.slice(envPrefix.length))
+    if (!flagKey) {
+      continue
+    }
     flags[flagKey] = toFlagDefinition(normalizeEnvFlagValue(rawValue))
   }
 

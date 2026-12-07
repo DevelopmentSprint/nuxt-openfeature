@@ -39,20 +39,30 @@ export const getFeatureFlagContext = (
 
 type FeatureFlagClient = ReturnType<typeof OpenFeature.getClient>
 
-const withTimeout = <T>(
+const withTimeout = async <T>(
   evaluation: Promise<T>,
   defaultValue: T,
+  flagKey: string,
   timeoutMs?: number
 ): Promise<T> => {
   if (!timeoutMs || timeoutMs <= 0) {
     return evaluation
   }
-  return Promise.race([
-    evaluation,
-    new Promise<T>((resolve) => {
-      setTimeout(() => resolve(defaultValue), timeoutMs)
-    })
-  ])
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn('[openfeature] Feature flag evaluation timed out; using default value', { flagKey, timeoutMs })
+      resolve(defaultValue)
+    }, timeoutMs)
+  })
+  try {
+    // Promise.race subscribes to `evaluation`, so a rejection after the
+    // timeout is handled (and ignored) rather than left unhandled.
+    return await Promise.race([evaluation, timeout])
+  }
+  finally {
+    clearTimeout(timer)
+  }
 }
 
 const evaluateBooleanFlag = (
@@ -62,7 +72,7 @@ const evaluateBooleanFlag = (
   context?: EvaluationContext,
   timeoutMs?: number
 ): Promise<boolean> =>
-  withTimeout(client.getBooleanValue(flagKey, defaultValue, context), defaultValue, timeoutMs)
+  withTimeout(client.getBooleanValue(flagKey, defaultValue, context), defaultValue, flagKey, timeoutMs)
 
 const evaluateNumberFlag = (
   client: FeatureFlagClient,
@@ -71,7 +81,7 @@ const evaluateNumberFlag = (
   context?: EvaluationContext,
   timeoutMs?: number
 ): Promise<number> =>
-  withTimeout(client.getNumberValue(flagKey, defaultValue, context), defaultValue, timeoutMs)
+  withTimeout(client.getNumberValue(flagKey, defaultValue, context), defaultValue, flagKey, timeoutMs)
 
 const evaluateStringFlag = (
   client: FeatureFlagClient,
@@ -80,7 +90,7 @@ const evaluateStringFlag = (
   context?: EvaluationContext,
   timeoutMs?: number
 ): Promise<string> =>
-  withTimeout(client.getStringValue(flagKey, defaultValue, context), defaultValue, timeoutMs)
+  withTimeout(client.getStringValue(flagKey, defaultValue, context), defaultValue, flagKey, timeoutMs)
 
 const evaluateObjectFlag = (
   client: FeatureFlagClient,
@@ -89,7 +99,7 @@ const evaluateObjectFlag = (
   context?: EvaluationContext,
   timeoutMs?: number
 ): Promise<JsonValue> =>
-  withTimeout(client.getObjectValue(flagKey, defaultValue, context), defaultValue, timeoutMs)
+  withTimeout(client.getObjectValue(flagKey, defaultValue, context), defaultValue, flagKey, timeoutMs)
 
 export const evaluateFeatureFlag = async (
   flagKey: string,

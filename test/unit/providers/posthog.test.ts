@@ -66,14 +66,14 @@ describe('PostHog OpenFeature provider', () => {
     expect(getFeatureFlag).toHaveBeenCalledWith('flag', 'user-1', { sendFeatureFlagEvents: false })
   })
 
-  it('returns DEFAULT when boolean flag is undefined', async () => {
+  it('returns FLAG_NOT_FOUND when boolean flag is undefined', async () => {
     getFeatureFlag.mockResolvedValueOnce(undefined)
     const { buildPosthogProvider } = await import('../../../src/runtime/server/plugins/posthog')
     const provider = await buildPosthogProvider({ posthog: { apiKey: 'phc' } })
 
     const result = await provider.resolveBooleanEvaluation('flag', false, { targetingKey: 'user-1' }, NOOP_LOGGER)
 
-    expect(result).toEqual({ value: false, reason: 'DEFAULT' })
+    expect(result).toMatchObject({ value: false, reason: 'ERROR', errorCode: 'FLAG_NOT_FOUND' })
   })
 
   it('returns TYPE_MISMATCH when boolean evaluation returns a string variant', async () => {
@@ -150,5 +150,27 @@ describe('PostHog OpenFeature provider', () => {
     expect(result.reason).toBe('ERROR')
     expect(result.errorCode).toBe('GENERAL')
     expect(result.errorMessage).toBe('network down')
+  })
+
+  it('lets FirstMatchStrategy fall through to the next provider when PostHog lacks the flag', async () => {
+    getFeatureFlag.mockResolvedValue(undefined)
+    const { FirstMatchStrategy, InMemoryProvider, MultiProvider, OpenFeature } = await vi.importActual<typeof import('@openfeature/server-sdk')>('@openfeature/server-sdk')
+    const { buildPosthogProvider } = await import('../../../src/runtime/server/plugins/posthog')
+    const posthog = await buildPosthogProvider({ posthog: { apiKey: 'phc' } })
+    const fallback = new InMemoryProvider({
+      'fallback-flag': { variants: { on: true, off: false }, defaultVariant: 'on', disabled: false }
+    })
+
+    const domain = 'posthog-fallthrough'
+    await OpenFeature.setProviderAndWait(domain, new MultiProvider([{ provider: posthog }, { provider: fallback }], new FirstMatchStrategy()))
+    try {
+      const value = await OpenFeature.getClient(domain).getBooleanValue('fallback-flag', false, { targetingKey: 'user-1' })
+      expect(value).toBe(true)
+      expect(getFeatureFlag).toHaveBeenCalled()
+    }
+    finally {
+      shutdown.mockResolvedValue(undefined)
+      await OpenFeature.clearProviders()
+    }
   })
 })

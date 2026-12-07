@@ -70,10 +70,21 @@ describe('hybrid provider registration (multiple successful providers)', () => {
     expect(multiProviderInputs).toHaveLength(0)
   })
 
-  it('falls back to a built-in InMemoryProvider when no adapter matches the provider type', async () => {
+  it('rejects an unknown provider type instead of building an empty provider', async () => {
     const { buildProvider } = await import('../../src/runtime/server/utils/providerRegistration')
-    const provider = await buildProvider({ type: 'totally-unknown' as never, flags: {} })
-    expect(provider.constructor.name).toBe('InMemoryProvider')
+    await expect(buildProvider({ type: 'flagsmth' as never, flags: {} })).rejects.toThrow(/Unknown OpenFeature provider type "flagsmth"/)
+  })
+
+  it('logs and skips an unknown provider type during registration', async () => {
+    const warnings: { message: string, context?: Record<string, unknown> }[] = []
+    const logger = { warn: (message: string, context?: Record<string, unknown>) => warnings.push({ message, context }) }
+    const { registerProviders } = await import('../../src/runtime/server/utils/providerRegistration')
+
+    await registerProviders([{ type: 'flagsmth' as never }, { type: 'in-memory', flags: {} }], logger)
+
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]?.context).toMatchObject({ providerType: 'flagsmth' })
+    expect(String(warnings[0]?.context?.error)).toMatch(/Unknown OpenFeature provider type/)
   })
 
   it('drops one failed provider and still wraps the remaining two in a MultiProvider', async () => {
