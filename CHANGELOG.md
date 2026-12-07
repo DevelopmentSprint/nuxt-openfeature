@@ -4,23 +4,21 @@
 
 ### Minor Changes
 
-- e335516: > [!WARNING]
+- e335516: **⚠️ Deprecated: open endpoint defaults. They change in the next minor release.**
 
-  > **Deprecated: open endpoint defaults. They change in the next minor release.**
-  >
-  > - `GET {flagRouteBase}/:key` evaluates **any** flag your providers know, not only `publicFlags`.
-  > - `GET {flagRouteBase}/diagnostics` lists every provider's flags **without authentication**.
-  >
-  > This release keeps both defaults so nothing breaks, adds options to lock them down, and logs a `DEPRECATED` warning on every build that relies on them. In the next minor release `restrictKeyEndpoint` defaults to `true` and diagnostics are off outside development. Set both now:
-  >
-  > ```ts
-  > openFeature: {
-  >   restrictKeyEndpoint: true,
-  >   diagnostics: { enabled: false } // or true, behind your own auth middleware
-  > }
-  > ```
-  >
-  > See https://developmentsprint.github.io/nuxt-openfeature/getting-started/upgrading
+  - `GET {flagRouteBase}/:key` evaluates **any** flag your providers know, not only `publicFlags`.
+  - `GET {flagRouteBase}/diagnostics` lists every provider's flags **without authentication**.
+
+  This release keeps both defaults so nothing breaks, adds options to lock them down, and logs a `DEPRECATED` warning on every build that relies on them. In the next minor release `restrictKeyEndpoint` defaults to `true` and diagnostics are off outside development. Set both now:
+
+  ```ts
+  openFeature: {
+    restrictKeyEndpoint: true,
+    diagnostics: { enabled: false } // or true, behind your own auth middleware
+  }
+  ```
+
+  See https://developmentsprint.github.io/nuxt-openfeature/getting-started/upgrading
 
   ### Security
 
