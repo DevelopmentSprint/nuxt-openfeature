@@ -1,7 +1,10 @@
+// Variant values a flag definition may hold (in-memory flags allow numbers).
+type FlagValue = boolean | string | number
+
 // Env values are booleans ('true'/'1', 'false'/'0') or strings. Numbers stay
 // strings: read them with a string default, or use another provider for
 // numeric flags.
-type FlagValue = boolean | string
+type EnvFlagValue = boolean | string
 
 type FlagDefinition = {
   variants: Record<string, FlagValue>
@@ -9,7 +12,7 @@ type FlagDefinition = {
   disabled: boolean
 }
 
-const normalizeEnvFlagValue = (rawValue: string): FlagValue => {
+const normalizeEnvFlagValue = (rawValue: string): EnvFlagValue => {
   const normalized = rawValue.trim().toLowerCase()
 
   if (normalized === 'true' || normalized === '1') {
@@ -31,7 +34,7 @@ const normalizeEnvFlagKey = (rawKey: string): string =>
     .replace(/__/g, '-')
     .replace(/_/g, '-')
 
-const toFlagDefinition = (value: FlagValue): FlagDefinition => {
+const toFlagDefinition = (value: EnvFlagValue): FlagDefinition => {
   if (typeof value === 'boolean') {
     return {
       variants: {
@@ -70,4 +73,4 @@ export const buildEnvFlags = (envPrefix: string): Record<string, FlagDefinition>
   return flags
 }
 
-export type { FlagDefinition, FlagValue }
+export type { EnvFlagValue, FlagDefinition, FlagValue }
