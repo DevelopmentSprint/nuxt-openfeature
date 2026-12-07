@@ -8,7 +8,7 @@ import {
   createResolver,
   defineNuxtModule
 } from '@nuxt/kit'
-import { mergeOpenFeatureLayerOptions, normalizeOpenFeatureOptions } from './utils/options'
+import { mergeOpenFeatureLayerOptions, normalizeOpenFeatureOptions, readLayerOpenFeatureOptions } from './utils/options'
 import type { OpenFeatureModuleOptions, OpenFeatureProviderConfig } from './types'
 
 export type {
@@ -20,9 +20,11 @@ export type {
   OpenFeatureProviderType
 } from './types'
 
-export default defineNuxtModule<OpenFeatureModuleOptions>({
+const MODULE_NAME = '@developmentsprint/nuxt-openfeature'
+
+const OpenFeatureModule = defineNuxtModule<OpenFeatureModuleOptions>({
   meta: {
-    name: '@developmentsprint/nuxt-openfeature',
+    name: MODULE_NAME,
     configKey: 'openFeature',
     compatibility: {
       nuxt: '>=4.0.0'
@@ -38,15 +40,14 @@ export default defineNuxtModule<OpenFeatureModuleOptions>({
     const existingRuntime = (nuxt.options.runtimeConfig.openFeature || {}) as OpenFeatureModuleOptions
     const existingPublic = (nuxt.options.runtimeConfig.public?.openFeature || {}) as { flagRouteBase?: string }
 
-    // Layer chain: nuxt.options._layers is ordered root-first, app-last. We collect
-    // every layer's openFeature config (the app's moduleOptions corresponds to the
-    // last entry but defu may have already mutated it, so we trust _layers as the
-    // authoritative source) and merge with app-first provider precedence.
-    const layered = (nuxt.options._layers ?? []).map((layer) => {
-      const cfg = (layer.config as { openFeature?: OpenFeatureModuleOptions } | undefined)?.openFeature
-      return cfg
-    })
-    const layerMerged = mergeOpenFeatureLayerOptions(layered.length > 0 ? layered : [moduleOptions])
+    // Layer chain: nuxt.options._layers is app-first (c12 loads the project's
+    // own config, then each extended layer). moduleOptions is already defu-merged
+    // across layers, so it cannot tell the app's values from a parent's; read
+    // each layer's raw config (config key plus inline module options) instead.
+    const isOwnModule = (entry: unknown) => entry === MODULE_NAME || entry === OpenFeatureModule
+    const layers = nuxt.options._layers ?? []
+    const layered = layers.map(layer => readLayerOpenFeatureOptions(layer, isOwnModule))
+    const layerMerged = mergeOpenFeatureLayerOptions(layers.length > 0 ? layered : [moduleOptions])
 
     const normalized = normalizeOpenFeatureOptions(layerMerged, existingRuntime, existingPublic)
     const flagRouteBase = normalized.public.flagRouteBase
@@ -93,3 +94,5 @@ export default defineNuxtModule<OpenFeatureModuleOptions>({
     }
   }
 })
+
+export default OpenFeatureModule
