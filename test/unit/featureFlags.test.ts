@@ -22,7 +22,8 @@ vi.mock('@openfeature/server-sdk', async () => {
   }
 })
 
-vi.mock('../../src/runtime/server/utils/contextHeaders', () => ({
+vi.mock('../../src/runtime/server/utils/contextHeaders', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/runtime/server/utils/contextHeaders')>()),
   readOpenFeatureContextHeaders: (...args: unknown[]) => readOpenFeatureContextHeaders(...args)
 }))
 
@@ -93,6 +94,24 @@ describe('getFeatureFlagContext', () => {
 
     const ctx = getFeatureFlagContext(mockEvent, { traits: { tenant: 'acme' } })
     expect(ctx).toEqual({ targetingKey: 'user-cli', tenant: 'acme' })
+  })
+
+  it('keeps the trusted server targetingKey when client traits try to override it', async () => {
+    // Client traits are sanitized by the header reader; simulate a payload that
+    // reached the merge anyway to prove targetingKey is applied last.
+    readOpenFeatureContextHeaders.mockReturnValueOnce({ traits: { targetingKey: 'victim-id', plan: 'free' } })
+    const { getFeatureFlagContext } = await import('../../src/runtime/server/utils/featureFlags')
+
+    const ctx = getFeatureFlagContext(mockEvent, { targetingKey: 'session-user' })
+    expect(ctx).toEqual({ targetingKey: 'session-user', plan: 'free' })
+  })
+
+  it('drops a targetingKey trait passed in server traits so it has one source', async () => {
+    readOpenFeatureContextHeaders.mockReturnValueOnce(undefined)
+    const { getFeatureFlagContext } = await import('../../src/runtime/server/utils/featureFlags')
+
+    const ctx = getFeatureFlagContext(mockEvent, { traits: { targetingKey: 'from-trait', plan: 'pro' } })
+    expect(ctx).toEqual({ plan: 'pro' })
   })
 
   it('merges traits without targetingKey when neither side provides one', async () => {

@@ -12,6 +12,33 @@ export type OpenFeatureClientContextPayload = {
 const MAX_CHUNKS = 32
 const CHUNK_SIZE = 2048
 const ENCODING = 'json+gzip+base64url'
+// Upper bound on the decompressed JSON. A legitimate context is a few KB; the
+// cap stops a small gzip bomb from expanding into a large synchronous buffer.
+const MAX_DECOMPRESSED_BYTES = 128 * 1024
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/
+const CHUNK_COUNT_PATTERN = /^\d+$/
+// Keys a client may not set through traits: the trusted targeting key and
+// keys that could alter object prototypes downstream.
+const RESERVED_TRAIT_KEYS = new Set(['targetingKey', '__proto__', 'constructor', 'prototype'])
+
+type RejectionReason =
+  | 'invalid-encoding'
+  | 'invalid-chunks'
+  | 'missing-chunk'
+  | 'too-large'
+  | 'invalid-characters'
+  | 'decompressed-too-large'
+  | 'hash-mismatch'
+  | 'invalid-payload'
+
+/**
+ * Log a secret-free warning (reason code only, never header contents) and
+ * build the 400 error for a rejected context payload.
+ */
+const reject = (reason: RejectionReason, statusMessage: string) => {
+  console.warn('[openfeature] Rejected feature flag context headers', { reason })
+  return createError({ statusCode: 400, statusMessage, data: { reason } })
+}
 
 const decodeBase64Url = (value: string): Buffer => {
   // Convert base64url (RFC 4648) into standard base64 for Node's decoder.
@@ -48,21 +75,23 @@ export const readOpenFeatureContextHeaders = (
   }
 
   if (encoding !== ENCODING || !shaHeader) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid feature flag context encoding' })
+    throw reject('invalid-encoding', 'Invalid feature flag context encoding')
   }
 
   let encoded = ''
   if (chunkCountHeader) {
-    const chunkCount = Number.parseInt(chunkCountHeader, 10)
+    const chunkCount = CHUNK_COUNT_PATTERN.test(chunkCountHeader)
+      ? Number.parseInt(chunkCountHeader, 10)
+      : Number.NaN
     if (!Number.isInteger(chunkCount) || chunkCount <= 0 || chunkCount > MAX_CHUNKS) {
-      throw createError({ statusCode: 400, statusMessage: 'Invalid feature flag context chunks' })
+      throw reject('invalid-chunks', 'Invalid feature flag context chunks')
     }
 
     const parts: string[] = []
     for (let index = 0; index < chunkCount; index += 1) {
       const part = getHeader(event, `x-of-ctx-${index}`)
       if (!part) {
-        throw createError({ statusCode: 400, statusMessage: 'Missing feature flag context chunk' })
+        throw reject('missing-chunk', 'Missing feature flag context chunk')
       }
       parts.push(part)
     }
@@ -73,46 +102,72 @@ export const readOpenFeatureContextHeaders = (
 
   // Defense-in-depth: avoid extreme header sizes even if the client is buggy.
   if (encoded.length > CHUNK_SIZE * MAX_CHUNKS) {
-    throw createError({ statusCode: 400, statusMessage: 'Feature flag context too large' })
+    throw reject('too-large', 'Feature flag context too large')
   }
 
+  if (!BASE64URL_PATTERN.test(encoded)) {
+    throw reject('invalid-characters', 'Invalid feature flag context payload')
+  }
+
+  let rawJson: string
   try {
-    const compressed = decodeBase64Url(encoded)
-    const rawJson = gunzipSync(compressed).toString('utf-8')
-    const expected = shaHeader.toLowerCase()
-    const actual = sha256Hex(rawJson).toLowerCase()
-    if (expected !== actual) {
-      throw createError({ statusCode: 400, statusMessage: 'Feature flag context hash mismatch' })
-    }
-
-    const parsed: unknown = JSON.parse(rawJson)
-    return validateContextPayload(parsed)
+    rawJson = gunzipSync(decodeBase64Url(encoded), { maxOutputLength: MAX_DECOMPRESSED_BYTES }).toString('utf-8')
   } catch (error) {
-    if (error instanceof Error && 'statusCode' in error) {
-      throw error
+    if (error instanceof RangeError) {
+      throw reject('decompressed-too-large', 'Feature flag context too large')
     }
-    throw createError({ statusCode: 400, statusMessage: 'Invalid feature flag context payload' })
+    throw reject('invalid-payload', 'Invalid feature flag context payload')
   }
+
+  if (shaHeader.toLowerCase() !== sha256Hex(rawJson)) {
+    throw reject('hash-mismatch', 'Feature flag context hash mismatch')
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawJson)
+  } catch {
+    throw reject('invalid-payload', 'Invalid feature flag context payload')
+  }
+  return validateContextPayload(parsed)
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/**
+ * Copy traits into a fresh object, dropping reserved keys so a client cannot
+ * override the trusted targeting key or smuggle prototype keys.
+ */
+export const sanitizeTraits = (traits: Record<string, unknown>): Record<string, unknown> => {
+  const result: Record<string, unknown> = {}
+  for (const [key, traitValue] of Object.entries(traits)) {
+    if (RESERVED_TRAIT_KEYS.has(key)) continue
+    result[key] = traitValue
+  }
+  return result
+}
+
 const validateContextPayload = (value: unknown): OpenFeatureClientContextPayload => {
   if (!isPlainObject(value)) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid feature flag context payload' })
+    throw reject('invalid-payload', 'Invalid feature flag context payload')
   }
-  if ('targetingKey' in value && value.targetingKey !== undefined && typeof value.targetingKey !== 'string') {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid feature flag context payload' })
+  const { targetingKey, traits } = value
+  if (targetingKey !== undefined && typeof targetingKey !== 'string') {
+    throw reject('invalid-payload', 'Invalid feature flag context payload')
   }
-  if ('traits' in value && value.traits !== undefined && !isPlainObject(value.traits)) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid feature flag context payload' })
+  if (traits !== undefined && !isPlainObject(traits)) {
+    throw reject('invalid-payload', 'Invalid feature flag context payload')
   }
-  return value as OpenFeatureClientContextPayload
+  return {
+    ...(targetingKey !== undefined ? { targetingKey } : {}),
+    ...(traits !== undefined ? { traits: sanitizeTraits(traits) } : {})
+  }
 }
 
 export const OPENFEATURE_CONTEXT_HEADER_LIMITS = {
   MAX_CHUNKS,
   CHUNK_SIZE,
-  ENCODING
+  ENCODING,
+  MAX_DECOMPRESSED_BYTES
 }

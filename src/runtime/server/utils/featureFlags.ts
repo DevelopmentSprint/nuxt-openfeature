@@ -1,6 +1,6 @@
 import { OpenFeature, type EvaluationContext, type JsonValue } from '@openfeature/server-sdk'
 import type { H3Event } from 'h3'
-import { readOpenFeatureContextHeaders, type OpenFeatureClientContextPayload } from './contextHeaders'
+import { readOpenFeatureContextHeaders, sanitizeTraits, type OpenFeatureClientContextPayload } from './contextHeaders'
 
 export type FeatureFlagValue = boolean | string | number | JsonValue
 
@@ -16,35 +16,25 @@ export const getFeatureFlagContext = (
 ): EvaluationContext | undefined => {
   const clientContext = readOpenFeatureContextHeaders(event)
 
-  // If no client context and no server context, return undefined
   if (!clientContext && !serverContext) {
     return undefined
   }
 
-  // If only one exists, return it
-  if (!clientContext && serverContext) {
-    return serverContext.targetingKey
-      ? { targetingKey: serverContext.targetingKey, ...serverContext.traits }
-      : serverContext.traits as EvaluationContext
-  }
-  if (clientContext && !serverContext) {
-    return clientContext.targetingKey
-      ? { targetingKey: clientContext.targetingKey, ...clientContext.traits }
-      : clientContext.traits as EvaluationContext
-  }
-
-  // Merge contexts - server values take precedence for targetingKey
+  // Server values win: trusted server targetingKey first, then client's.
   const targetingKey = serverContext?.targetingKey ?? clientContext?.targetingKey
 
-  // Merge traits
+  // Server traits override client traits. Client traits are already stripped
+  // of reserved keys; strip server traits too so `targetingKey` has exactly
+  // one source.
   const mergedTraits = {
     ...(clientContext?.traits ?? {}),
-    ...(serverContext?.traits ?? {})
+    ...sanitizeTraits(serverContext?.traits ?? {})
   }
 
-  return targetingKey
-    ? { targetingKey, ...mergedTraits }
-    : mergedTraits as EvaluationContext
+  // targetingKey goes last so no trait can overwrite it.
+  return (targetingKey
+    ? { ...mergedTraits, targetingKey }
+    : mergedTraits) as EvaluationContext
 }
 
 type FeatureFlagClient = ReturnType<typeof OpenFeature.getClient>
