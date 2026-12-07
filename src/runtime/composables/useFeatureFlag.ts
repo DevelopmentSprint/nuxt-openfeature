@@ -1,9 +1,10 @@
-import { computed } from 'vue'
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useState, useRuntimeConfig } from '#imports'
 
 export type UseFeatureFlagOptions = {
-  defaultValue?: FeatureFlagValue
+  /** Value used when the flag is missing. Refs and getters stay reactive. */
+  defaultValue?: MaybeRefOrGetter<FeatureFlagValue | undefined>
 }
 
 type JsonPrimitive = string | number | boolean | null
@@ -27,7 +28,7 @@ export const useFeatureFlags = (_options: UseFeatureFlagOptions = {}) => {
   // Query key includes user ID so flags refetch on login/logout
   const queryKey = computed(() => ['feature-flags', user.value?.id ?? 'anonymous'])
 
-  return useQuery({
+  return useQuery<Record<string, FeatureFlagValue>>({
     queryKey: queryKey as unknown as readonly unknown[],
     queryFn: async () => {
       // Context is automatically added via X-OF-CTX header by the plugin
@@ -40,14 +41,20 @@ export const useFeatureFlags = (_options: UseFeatureFlagOptions = {}) => {
   })
 }
 
-export const useFeatureFlag = (flagKey: string, options: UseFeatureFlagOptions = {}) => {
-  const defaultValue = options.defaultValue ?? false
-  const query = useFeatureFlags(options) as ReturnType<typeof useFeatureFlags>
+/**
+ * Read one flag. `flagKey` may be a ref or getter (for example
+ * `() => props.name`), so the result follows key changes.
+ */
+export const useFeatureFlag = (flagKey: MaybeRefOrGetter<string>, options: UseFeatureFlagOptions = {}) => {
+  const query = useFeatureFlags(options)
   const value = computed<FeatureFlagValue | undefined>(() => {
     const flags = query.data.value ?? {}
-    return flagKey in flags ? flags[flagKey] : undefined
+    const key = toValue(flagKey)
+    // Own properties only: 'toString' or 'constructor' must not read as a flag.
+    return Object.hasOwn(flags, key) ? flags[key] : undefined
   })
   const enabled = computed(() => {
+    const defaultValue = toValue(options.defaultValue) ?? false
     const v = value.value
     // If flag exists and is boolean, use it
     if (typeof v === 'boolean') {

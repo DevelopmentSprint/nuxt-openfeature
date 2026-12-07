@@ -13,7 +13,10 @@ declare module '#imports' {
   export const defineNuxtPlugin: (plugin: () => unknown) => unknown
   export const useRuntimeConfig: () => RuntimeConfigShape
   export const useState: <T>(key: string, init?: () => T) => { value: T }
-  export const useFeatureFlag: (flagKey: string, options?: unknown) => {
+  export const useFeatureFlag: (
+    flagKey: string | (() => string),
+    options?: { defaultValue?: unknown }
+  ) => {
     enabled: { value: boolean }
     pending: { value: boolean }
   }

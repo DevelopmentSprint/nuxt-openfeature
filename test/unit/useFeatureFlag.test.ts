@@ -149,6 +149,39 @@ describe('useFeatureFlag composable', () => {
     expect(useFeatureFlag('missing', { defaultValue: 0 }).enabled.value).toBe(false)
   })
 
+  it('does not treat Object.prototype keys as flags', async () => {
+    stubQuery(JSON.parse('{"real-flag": true}'))
+    const { useFeatureFlag } = await import('../../src/runtime/composables/useFeatureFlag')
+    for (const key of ['toString', 'constructor', 'hasOwnProperty', '__proto__']) {
+      const { value, enabled } = useFeatureFlag(key)
+      expect(value.value).toBeUndefined()
+      expect(enabled.value).toBe(false)
+    }
+  })
+
+  it('follows a reactive flag key', async () => {
+    stubQuery({ 'flag-on': true, 'flag-off': false })
+    const { useFeatureFlag } = await import('../../src/runtime/composables/useFeatureFlag')
+    const key = ref('flag-on')
+    const { enabled } = useFeatureFlag(key)
+    expect(enabled.value).toBe(true)
+    key.value = 'flag-off'
+    expect(enabled.value).toBe(false)
+
+    const getterKey = ref('flag-off')
+    expect(useFeatureFlag(() => getterKey.value).enabled.value).toBe(false)
+  })
+
+  it('follows a reactive defaultValue when the flag is absent', async () => {
+    stubQuery({})
+    const { useFeatureFlag } = await import('../../src/runtime/composables/useFeatureFlag')
+    const fallback = ref<boolean>(false)
+    const { enabled } = useFeatureFlag('missing', { defaultValue: fallback })
+    expect(enabled.value).toBe(false)
+    fallback.value = true
+    expect(enabled.value).toBe(true)
+  })
+
   it('exposes pending/error/refresh from the underlying query', async () => {
     stubQuery({})
     const { useFeatureFlag } = await import('../../src/runtime/composables/useFeatureFlag')

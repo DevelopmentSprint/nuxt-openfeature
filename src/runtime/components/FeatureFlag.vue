@@ -9,8 +9,9 @@ type FeatureFlagProps = {
 
 const props = defineProps<FeatureFlagProps>()
 
-const { enabled, pending } = useFeatureFlag(props.name, {
-  defaultValue: props.default
+// Getters keep the flag reactive when `name` or `default` change.
+const { enabled, pending } = useFeatureFlag(() => props.name, {
+  defaultValue: () => props.default
 })
 </script>
 
