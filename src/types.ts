@@ -18,8 +18,23 @@ export type OpenFeatureProviderConfig = {
   providerOptions?: Record<string, unknown>
 }
 
+/**
+ * Controls the evaluation context the browser sends with same-origin requests.
+ * Exposed in public runtime config, so it must contain no secrets.
+ */
+export type OpenFeatureClientContextOptions = {
+  /**
+   * Allowlist of trait names to send (for example `['locale', 'userId']`).
+   * Omit to send every built-in trait: locale, timezone, platform, userAgent,
+   * and for signed-in users userId, email, emailVerified and userCreatedAt.
+   * `targetingKey` is always sent when a user is signed in.
+   */
+  traits?: string[]
+}
+
 export type OpenFeatureModuleOptions = {
   providers?: OpenFeatureProviderConfig[]
   flagRouteBase?: string
   publicFlags?: Record<string, OpenFeatureFlagValue>
+  clientContext?: OpenFeatureClientContextOptions
 }

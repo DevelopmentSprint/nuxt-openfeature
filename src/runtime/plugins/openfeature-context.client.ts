@@ -1,4 +1,4 @@
-import { defineNuxtPlugin, useState } from '#imports'
+import { defineNuxtPlugin, useRuntimeConfig, useState } from '#imports'
 import {
   OPENFEATURE_HEADER_LIMITS,
   buildOpenFeatureContextHeaders
@@ -7,6 +7,50 @@ import {
 type FeatureFlagContext = {
   targetingKey?: string
   traits: Record<string, unknown>
+}
+
+type FetchRequest = Parameters<typeof globalThis.$fetch>[0]
+
+type ClientContextOptions = {
+  traits?: string[]
+}
+
+const ABSOLUTE_URL_PATTERN = /^[a-z][a-z\d+\-.]*:|^\/\//i
+
+const requestUrl = (request: FetchRequest): string => {
+  if (typeof request === 'string') return request
+  if (request instanceof URL) return request.href
+  return (request as Request).url
+}
+
+/**
+ * Context headers carry user identifiers, so they go only to this app's own
+ * origin. Requests to third-party origins (absolute URLs on another origin,
+ * including through `baseURL`) are sent without them.
+ */
+export const isSameOriginRequest = (request: FetchRequest, baseURL?: string): boolean => {
+  const raw = requestUrl(request)
+  // ofetch ignores baseURL when the request is already absolute.
+  const target = ABSOLUTE_URL_PATTERN.test(raw) || !baseURL ? raw : baseURL
+  if (!ABSOLUTE_URL_PATTERN.test(target)) {
+    return true
+  }
+  const origin = globalThis.location?.origin
+  if (!origin) {
+    return false
+  }
+  try {
+    return new URL(target, origin).origin === origin
+  }
+  catch {
+    return false
+  }
+}
+
+const pickTraits = (traits: Record<string, unknown>, allowlist?: string[]): Record<string, unknown> => {
+  if (!allowlist) return traits
+  const allowed = new Set(allowlist)
+  return Object.fromEntries(Object.entries(traits).filter(([key]) => allowed.has(key)))
 }
 
 export default defineNuxtPlugin(() => {
@@ -18,6 +62,8 @@ export default defineNuxtPlugin(() => {
       createdAt: Date
     } | null
   }
+  const clientContextOptions = (useRuntimeConfig().public?.openFeature as { clientContext?: ClientContextOptions } | undefined)
+    ?.clientContext
 
   const buildContext = (): FeatureFlagContext => {
     const traits: Record<string, unknown> = {
@@ -38,7 +84,7 @@ export default defineNuxtPlugin(() => {
 
     return {
       targetingKey: user.value?.id,
-      traits
+      traits: pickTraits(traits, clientContextOptions?.traits)
     }
   }
 
@@ -46,6 +92,10 @@ export default defineNuxtPlugin(() => {
 
   globalThis.$fetch = Object.assign(
     async (request: Parameters<typeof originalFetch>[0], options?: Parameters<typeof originalFetch>[1]) => {
+      if (!isSameOriginRequest(request, options?.baseURL)) {
+        return originalFetch(request, options)
+      }
+
       const context = buildContext()
       const headers = new Headers(options?.headers as HeadersInit | undefined)
 
@@ -56,12 +106,14 @@ export default defineNuxtPlugin(() => {
         // Skip sending headers if context is too large to fit in safe chunks.
         if (encoded.chunkCount && encoded.chunkCount > MAX_CHUNKS) {
           console.warn('[openfeature] Feature flag context too large for headers')
-        } else {
+        }
+        else {
           encoded.headers.forEach(([name, value]) => {
             headers.set(name, value)
           })
         }
-      } catch (error) {
+      }
+      catch (error) {
         console.warn('[openfeature] Failed to encode feature flag context', error)
       }
 

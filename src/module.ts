@@ -12,6 +12,7 @@ import { mergeOpenFeatureLayerOptions, normalizeOpenFeatureOptions } from './uti
 import type { OpenFeatureModuleOptions, OpenFeatureProviderConfig } from './types'
 
 export type {
+  OpenFeatureClientContextOptions,
   OpenFeatureFlagDefinition,
   OpenFeatureFlagValue,
   OpenFeatureModuleOptions,
