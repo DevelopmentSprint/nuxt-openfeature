@@ -52,7 +52,7 @@
     "docs:dev": "pnpm --dir docs dev",
     "docs:generate": "pnpm --dir docs generate",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "build": "unbuild",
@@ -63,6 +63,12 @@
     "prepare": "husky",
     "secrets:scan": "gitleaks-secret-scanner --diff-mode staged --redact --no-banner",
     "secrets:scan:full": "gitleaks-secret-scanner --diff-mode history --redact --no-banner"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "dependencies": {
+    "@nuxt/kit": "^4.0.0"
   },
   "peerDependencies": {
     "@openfeature/flagsmith-provider": "^0.1.2",
@@ -90,7 +96,6 @@
   "devDependencies": {
     "@changesets/cli": "^2.31.0",
     "@eslint/js": "^10.0.1",
-    "@nuxt/kit": "^4.4.8",
     "@nuxt/test-utils": "^3.23.0",
     "@tanstack/vue-query": "^5.104.5",
     "@types/node": "^25.6.0",
@@ -100,6 +105,7 @@
     "@vitest/coverage-v8": "^3.2.4",
     "@vue/test-utils": "^2.4.10",
     "eslint": "^10.13.0",
+    "eslint-plugin-vue": "^10.13.0",
     "gitleaks-secret-scanner": "^2.1.1",
     "h3": "^1.15.11",
     "happy-dom": "^20.9.0",
@@ -107,9 +113,11 @@
     "nuxt": "^4.4.8",
     "posthog-node": "^5.57.2",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.59.4",
     "unbuild": "^3.6.1",
     "vitest": "^3.2.4",
     "vue": "^3.5.44",
+    "vue-eslint-parser": "^10.4.2",
     "vue-tsc": "^3.3.13"
   },
   "packageManager": "pnpm@10.26.1",

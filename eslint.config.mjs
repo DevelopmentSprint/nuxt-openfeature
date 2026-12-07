@@ -1,23 +1,40 @@
 import js from '@eslint/js'
-import parserTs from '@typescript-eslint/parser'
+import pluginVue from 'eslint-plugin-vue'
+import tseslint from 'typescript-eslint'
 
-export default [
+export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', '.nuxt/**', '.output/**', '**/.nuxt/**', '**/.output/**', '**/node_modules/**', '**/.data/**']
+    ignores: ['dist/**', 'node_modules/**', '.nuxt/**', '.output/**', '**/.nuxt/**', '**/.output/**', '**/node_modules/**', '**/.data/**', 'coverage/**']
   },
   js.configs.recommended,
+  // TypeScript-aware rules for .ts and the <script lang="ts"> blocks of SFCs.
+  ...tseslint.configs.recommended,
+  ...pluginVue.configs['flat/recommended'],
   {
-    files: ['**/*.ts', '**/*.mts'],
+    files: ['**/*.vue'],
     languageOptions: {
-      parser: parserTs,
       parserOptions: {
+        parser: tseslint.parser,
         sourceType: 'module',
         ecmaVersion: 'latest'
       }
-    },
+    }
+  },
+  {
+    files: ['**/*.ts', '**/*.mts', '**/*.vue'],
     rules: {
+      // TypeScript resolves identifiers itself; the core rule does not know
+      // about globals from types such as $fetch or defineNuxtConfig.
       'no-undef': 'off',
-      'no-unused-vars': 'off'
+      // Replaced by the TypeScript-aware version, which understands types.
+      // A leading underscore marks a deliberately unused binding.
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', {
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        destructuredArrayIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_'
+      }]
     }
   }
-]
+)

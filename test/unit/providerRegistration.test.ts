@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-let lastProviderArg: unknown = null
-const setProviderAndWait = vi.fn(async (provider: unknown) => {
-  lastProviderArg = provider
-})
+// Assertions read the argument from setProviderAndWait.mock.calls.
+const setProviderAndWait = vi.fn(async (_provider: unknown) => {})
 
 vi.mock('@openfeature/server-sdk', async () => {
   const actual = await vi.importActual<typeof import('@openfeature/server-sdk')>('@openfeature/server-sdk')
@@ -26,7 +24,6 @@ const mockLogger = () => {
 describe('registerProviders', () => {
   beforeEach(() => {
     setProviderAndWait.mockClear()
-    lastProviderArg = null
   })
 
   afterEach(() => {
