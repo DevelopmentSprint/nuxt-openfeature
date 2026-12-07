@@ -18,6 +18,9 @@ Translate PRD intent and architecture constraints into concrete module behavior.
 2. Configuration normalization
 - Normalizes route base path format.
 - Merges/normalizes provider configuration safely.
+- Merges `openFeature` config across Nuxt layers app-first: the app layer's
+  providers come first, and the app wins on scalar options and `publicFlags` key
+  collisions. Inline module options are treated as app-level config.
 
 3. Client integration
 - Exposes `useFeatureFlags` and `useFeatureFlag` for application usage.
@@ -29,6 +32,10 @@ Translate PRD intent and architecture constraints into concrete module behavior.
 
 5. Diagnostics and introspection
 - Exposes diagnostics endpoint(s) safe for development and operations.
+- Diagnostics can be disabled (`diagnostics.enabled`) and the single-key
+  endpoint can be restricted to `publicFlags` (`restrictKeyEndpoint`). Leaving
+  either unset logs a deprecation warning; the next minor release defaults both
+  to the secure setting.
 
 ## Acceptance Signals
 
