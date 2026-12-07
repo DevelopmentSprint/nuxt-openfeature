@@ -1,4 +1,4 @@
-import type { OpenFeatureModuleOptions, OpenFeatureProviderConfig } from '../types'
+import type { OpenFeatureClientContextOptions, OpenFeatureModuleOptions, OpenFeatureProviderConfig } from '../types'
 
 const DEFAULT_FLAG_ROUTE_BASE = '/api/feature-flags'
 
@@ -19,6 +19,7 @@ export type NormalizedOpenFeatureOptions = {
   }
   public: {
     flagRouteBase: string
+    clientContext?: OpenFeatureClientContextOptions
   }
 }
 
@@ -39,7 +40,8 @@ export const normalizeOpenFeatureOptions = (
       flagRouteBase
     },
     public: {
-      flagRouteBase
+      flagRouteBase,
+      ...(moduleOptions.clientContext ? { clientContext: moduleOptions.clientContext } : {})
     }
   }
 }
@@ -64,6 +66,7 @@ export const mergeOpenFeatureLayerOptions = (
   const providersByLayer: OpenFeatureProviderConfig[][] = []
   let mergedPublicFlags: OpenFeatureModuleOptions['publicFlags'] = {}
   let mergedFlagRouteBase: string | undefined
+  let mergedClientContext: OpenFeatureClientContextOptions | undefined
 
   for (const layer of layered) {
     if (!layer) continue
@@ -76,6 +79,9 @@ export const mergeOpenFeatureLayerOptions = (
     if (layer.flagRouteBase) {
       mergedFlagRouteBase = layer.flagRouteBase
     }
+    if (layer.clientContext) {
+      mergedClientContext = layer.clientContext
+    }
   }
 
   // Reverse so the app's providers (last layer entered) come first.
@@ -84,7 +90,8 @@ export const mergeOpenFeatureLayerOptions = (
   return {
     providers,
     publicFlags: mergedPublicFlags,
-    flagRouteBase: mergedFlagRouteBase
+    flagRouteBase: mergedFlagRouteBase,
+    ...(mergedClientContext ? { clientContext: mergedClientContext } : {})
   }
 }
 

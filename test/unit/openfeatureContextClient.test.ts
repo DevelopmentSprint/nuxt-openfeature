@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const useStateImpl = vi.fn<(key: string, init: () => unknown) => { value: unknown }>()
 const defineNuxtPlugin = vi.fn(<T>(fn: T) => fn)
 const buildOpenFeatureContextHeaders = vi.fn()
+const runtimeConfig = vi.fn<() => Record<string, unknown>>(() => ({ public: {} }))
 
 vi.mock('#imports', () => ({
   defineNuxtPlugin: (fn: unknown) => defineNuxtPlugin(fn),
-  useState: (key: string, init: () => unknown) => useStateImpl(key, init)
+  useState: (key: string, init: () => unknown) => useStateImpl(key, init),
+  useRuntimeConfig: () => runtimeConfig()
 }))
 
 vi.mock('../../src/runtime/utils/contextHeaders', () => ({
@@ -37,11 +39,13 @@ beforeEach(() => {
   useStateImpl.mockReset().mockReturnValue({ value: null })
   buildOpenFeatureContextHeaders.mockReset()
   stubNavigator()
+  runtimeConfig.mockReset().mockReturnValue({ public: {} })
   originalFetch = globalThis.$fetch
 })
 
 afterEach(() => {
   globalThis.$fetch = originalFetch
+  vi.unstubAllGlobals()
 })
 
 const runPlugin = async () => {
@@ -169,5 +173,85 @@ describe('openfeature-context.client plugin', () => {
     expect(inner).toHaveBeenCalled()
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+
+  describe('origin scoping', () => {
+    const setup = async () => {
+      vi.stubGlobal('location', { origin: 'https://app.example.com', href: 'https://app.example.com/page' })
+      const inner = vi.fn(async () => ({ ok: true }))
+      globalThis.$fetch = inner as unknown as typeof globalThis.$fetch
+      useStateImpl.mockReturnValue({
+        value: { id: 'u-1', email: 'private@example.com', emailVerifiedAt: null, createdAt: new Date() }
+      })
+      buildOpenFeatureContextHeaders.mockResolvedValue({
+        headers: [['x-of-ctx', 'abc']] as [string, string][],
+        encodedLength: 3
+      })
+      await runPlugin()
+      return inner
+    }
+
+    const sentHeaders = (inner: ReturnType<typeof vi.fn>) =>
+      new Headers((inner.mock.calls[0] as unknown as [string, { headers?: HeadersInit } | undefined])[1]?.headers)
+
+    it.each([
+      ['https://api.third-party.com/v1/data'],
+      ['//cdn.third-party.com/x.json'],
+      ['http://app.example.com/insecure']
+    ])('sends no context headers to a different origin (%s)', async (url) => {
+      const inner = await setup()
+      await globalThis.$fetch(url)
+      expect(sentHeaders(inner).get('x-of-ctx')).toBeNull()
+      expect(buildOpenFeatureContextHeaders).not.toHaveBeenCalled()
+    })
+
+    it('sends no context headers when baseURL points at another origin', async () => {
+      const inner = await setup()
+      await globalThis.$fetch('/v1/data', { baseURL: 'https://api.third-party.com' } as Parameters<typeof globalThis.$fetch>[1])
+      expect(sentHeaders(inner).get('x-of-ctx')).toBeNull()
+    })
+
+    it.each([
+      ['/api/feature-flags'],
+      ['https://app.example.com/api/orders'],
+      [new URL('https://app.example.com/api/x')]
+    ])('attaches context headers to same-origin requests (%s)', async (url) => {
+      const inner = await setup()
+      await globalThis.$fetch(url as string)
+      expect(sentHeaders(inner).get('x-of-ctx')).toBe('abc')
+    })
+
+    it('treats absolute URLs as cross-origin when location is unavailable', async () => {
+      const { isSameOriginRequest } = await import('../../src/runtime/plugins/openfeature-context.client')
+      expect(isSameOriginRequest('https://anywhere.example.com')).toBe(false)
+      expect(isSameOriginRequest('/relative')).toBe(true)
+      expect(isSameOriginRequest({ url: '/relative' } as Request)).toBe(true)
+    })
+
+    it('treats an unparsable absolute URL as cross-origin', async () => {
+      vi.stubGlobal('location', { origin: 'https://app.example.com' })
+      const { isSameOriginRequest } = await import('../../src/runtime/plugins/openfeature-context.client')
+      expect(isSameOriginRequest('http://[bad')).toBe(false)
+    })
+  })
+
+  describe('trait allowlist', () => {
+    it('sends only the configured traits', async () => {
+      runtimeConfig.mockReturnValue({ public: { openFeature: { clientContext: { traits: ['locale', 'userId'] } } } })
+      useStateImpl.mockReturnValue({
+        value: { id: 'u-9', email: 'private@example.com', emailVerifiedAt: null, createdAt: new Date() }
+      })
+
+      const { provide } = await runPlugin()
+      const ctx = provide.featureFlagContext() as { targetingKey?: string, traits: Record<string, unknown> }
+      expect(ctx.targetingKey).toBe('u-9')
+      expect(ctx.traits).toEqual({ locale: 'en-US', userId: 'u-9' })
+    })
+
+    it('sends no traits for an empty allowlist', async () => {
+      runtimeConfig.mockReturnValue({ public: { openFeature: { clientContext: { traits: [] } } } })
+      const { provide } = await runPlugin()
+      expect((provide.featureFlagContext() as { traits: object }).traits).toEqual({})
+    })
   })
 })
