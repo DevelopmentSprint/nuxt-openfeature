@@ -143,8 +143,8 @@ matching the installation:
 The workflow narrows each token to the current repository with contents and
 pull-request write access, and the token is revoked when the job ends. It is
 minted after dependency installation, so install-time lifecycle scripts never
-see it. It is not isolated from later steps: changesets/action writes it to
-`~/.netrc` before running the `version-packages` script, which can read it.
+see it. It is not isolated from later steps: changesets/action (v2) passes it
+to the `version-packages` script as `GITHUB_TOKEN`, so that script can read it.
 Keep that script as plain `changeset version`, with no installs, hooks or
 third-party tools. The version commit is created through the
 GitHub API, so it is signed and attributed to the App. Changesets still does
