@@ -61,8 +61,8 @@
     "version-packages": "changeset version",
     "release": "changeset publish",
     "prepare": "husky",
-    "secrets:scan": "gitleaks-secret-scanner --diff-mode staged --redact --no-banner",
-    "secrets:scan:full": "gitleaks-secret-scanner --diff-mode history --redact --no-banner"
+    "secrets:scan": "bash scripts/secrets-scan.sh staged",
+    "secrets:scan:full": "bash scripts/secrets-scan.sh history"
   },
   "engines": {
     "node": ">=20.19.0"
@@ -106,7 +106,6 @@
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.13.0",
     "eslint-plugin-vue": "^10.13.0",
-    "gitleaks-secret-scanner": "^2.1.1",
     "h3": "^1.15.11",
     "happy-dom": "^20.9.0",
     "husky": "^9.1.7",
