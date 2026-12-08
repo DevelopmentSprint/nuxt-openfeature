@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+### Patch Changes
+
+- 88265cc: Update development, build and test dependencies to clear security advisories. The published module, its dependency and peer ranges and its runtime behavior are unchanged.
+
 ## 0.3.1
 
 ### Patch Changes
