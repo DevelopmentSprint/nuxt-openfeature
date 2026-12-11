@@ -12,11 +12,14 @@ vi.mock('../../src/runtime/server/plugins/posthog', () => ({
 vi.mock('../../src/runtime/server/plugins/vercel', () => ({
   buildVercelProvider: vi.fn(() => ({ __vercel: true }))
 }))
+vi.mock('../../src/runtime/server/plugins/octopus', () => ({
+  buildOctopusProvider: vi.fn(() => ({ __octopus: true }))
+}))
 
 describe('provider adapter registry', () => {
   it('exports an adapter for every supported provider type', async () => {
     const { adapters } = await import('../../src/runtime/server/utils/providerAdapters')
-    const expected = ['in-memory', 'env', 'flagsmith', 'posthog', 'vercel']
+    const expected = ['in-memory', 'env', 'flagsmith', 'posthog', 'vercel', 'octopus']
     expect(Object.keys(adapters).sort()).toEqual(expected.sort())
   })
 
@@ -96,5 +99,36 @@ describe('provider adapter registry', () => {
 
     expect(buildPosthogProvider).toHaveBeenCalled()
     expect(buildVercelProvider).toHaveBeenCalled()
+  })
+
+  it('octopus adapter returns empty diagnostics (the SDK cannot enumerate flags)', async () => {
+    const { adapters } = await import('../../src/runtime/server/utils/providerAdapters')
+
+    expect(await adapters.octopus.getDiagnostics({ type: 'octopus' })).toEqual({ type: 'octopus', flags: [] })
+  })
+
+  it('octopus build passes options, providerOptions and the build-time app metadata', async () => {
+    const { adapters } = await import('../../src/runtime/server/utils/providerAdapters')
+    const { buildOctopusProvider } = await import('../../src/runtime/server/plugins/octopus')
+
+    await adapters.octopus.build(
+      { type: 'octopus', options: { serverUri: 'https://flags.example' }, providerOptions: { cacheDurationMs: 5000 } },
+      { appMetadata: { name: 'web-app', version: '1.0.0' } }
+    )
+
+    expect(buildOctopusProvider).toHaveBeenCalledWith({
+      options: { serverUri: 'https://flags.example' },
+      providerOptions: { cacheDurationMs: 5000 },
+      appMetadata: { name: 'web-app', version: '1.0.0' }
+    })
+  })
+
+  it('octopus build works without a build context', async () => {
+    const { adapters } = await import('../../src/runtime/server/utils/providerAdapters')
+    const { buildOctopusProvider } = await import('../../src/runtime/server/plugins/octopus')
+
+    await adapters.octopus.build({ type: 'octopus' })
+
+    expect(buildOctopusProvider).toHaveBeenLastCalledWith({ options: undefined, providerOptions: undefined, appMetadata: undefined })
   })
 })

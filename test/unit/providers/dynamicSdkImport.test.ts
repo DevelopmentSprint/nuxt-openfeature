@@ -15,6 +15,19 @@ describe('plugin wrapper files defer SDK imports to runtime', () => {
     vi.doUnmock('@vercel/flags-core/openfeature')
     vi.doUnmock('flagsmith-nodejs')
     vi.doUnmock('@openfeature/flagsmith-provider')
+    vi.doUnmock('@octopusdeploy/openfeature-server')
+  })
+
+  it('octopus wrapper loads when @octopusdeploy/openfeature-server is missing; build() throws install hint', async () => {
+    vi.doMock('@octopusdeploy/openfeature-server', missingPeer('@octopusdeploy/openfeature-server'))
+
+    const mod = await import('../../../src/runtime/server/plugins/octopus')
+    expect(typeof mod.buildOctopusProvider).toBe('function')
+
+    const identifier = 'eyJhbGciOiJIUzI1NiJ9.must-not-leak.sig'
+    const err = await mod.buildOctopusProvider({ options: { clientIdentifier: identifier } }).catch((e: unknown) => e)
+    expect(String(err)).toMatch(/@octopusdeploy\/openfeature-server.*not installed.*pnpm add @octopusdeploy\/openfeature-server/i)
+    expect(String(err)).not.toContain(identifier)
   })
 
   it('posthog wrapper loads when posthog-node is missing; build() throws install hint', async () => {
