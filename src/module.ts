@@ -15,6 +15,7 @@ import {
   readLayerOpenFeatureOptions,
   warnDeprecatedEndpointDefaults
 } from './utils/options'
+import { readAppMetadata } from './utils/appMetadata'
 import type { OpenFeatureModuleOptions, OpenFeatureProviderConfig } from './types'
 
 export type {
@@ -91,7 +92,10 @@ const OpenFeatureModule = defineNuxtModule<OpenFeatureModuleOptions>({
     nuxt.options.runtimeConfig.openFeature = {
       ...(existingRuntime as Record<string, unknown>),
       ...(normalized.runtime as unknown as Record<string, unknown>),
-      providers: normalized.runtime.providers as OpenFeatureProviderConfig[]
+      providers: normalized.runtime.providers as OpenFeatureProviderConfig[],
+      // Server-only: identifies the host app to providers that report it
+      // (Octopus's X-Octopus-Client header). Never copied to public config.
+      appMetadata: readAppMetadata(nuxt.options.rootDir)
     }
 
     nuxt.options.runtimeConfig.public = {

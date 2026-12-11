@@ -1,7 +1,7 @@
 {
   "name": "@developmentsprint/nuxt-openfeature",
   "version": "0.3.2",
-  "description": "Server-side OpenFeature feature flags for Nuxt 4: Flagsmith, PostHog, Vercel Flags, env and in-memory providers with request-isolated targeting.",
+  "description": "Server-side OpenFeature feature flags for Nuxt 4: Flagsmith, PostHog, Vercel Flags, Octopus Deploy, env and in-memory providers with request-isolated targeting.",
   "keywords": [
     "nuxt",
     "nuxt-module",
@@ -11,7 +11,8 @@
     "feature-toggles",
     "flagsmith",
     "posthog",
-    "vercel-flags"
+    "vercel-flags",
+    "octopus-deploy"
   ],
   "private": false,
   "type": "module",
@@ -65,12 +66,13 @@
     "secrets:scan:full": "bash scripts/secrets-scan.sh history"
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.0.0"
   },
   "dependencies": {
     "@nuxt/kit": "^4.0.0"
   },
   "peerDependencies": {
+    "@octopusdeploy/openfeature-server": "^6.2.0",
     "@openfeature/flagsmith-provider": "^0.1.2",
     "@openfeature/server-sdk": "^1.20.1",
     "@tanstack/vue-query": "^5.0.0",
@@ -80,6 +82,9 @@
     "posthog-node": "^5.0.0"
   },
   "peerDependenciesMeta": {
+    "@octopusdeploy/openfeature-server": {
+      "optional": true
+    },
     "@openfeature/flagsmith-provider": {
       "optional": true
     },
@@ -97,6 +102,7 @@
     "@changesets/cli": "^3.1.0",
     "@eslint/js": "^10.0.1",
     "@nuxt/test-utils": "^4.4.0",
+    "@octopusdeploy/openfeature-server": "^6.2.0",
     "@tanstack/vue-query": "^5.108.4",
     "@types/node": "^26.6.11",
     "@typescript-eslint/parser": "^8.72.0",

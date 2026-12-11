@@ -2,7 +2,7 @@ import { InMemoryProvider, type Provider } from '@openfeature/server-sdk'
 
 import { buildEnvFlags, type FlagDefinition } from './envFlags'
 
-export type ProviderType = 'in-memory' | 'env' | 'flagsmith' | 'posthog' | 'vercel'
+export type ProviderType = 'in-memory' | 'env' | 'flagsmith' | 'posthog' | 'vercel' | 'octopus'
 
 export type ProviderConfig = {
   type: ProviderType
@@ -23,8 +23,16 @@ export type DiagnosticEntry = {
   flags: DiagnosticFlag[]
 }
 
+/** Server-only values the module resolved at build time. */
+export type ProviderBuildContext = {
+  appMetadata?: {
+    name?: string
+    version?: string
+  }
+}
+
 export type ProviderAdapter = {
-  build: (config: ProviderConfig) => Promise<Provider>
+  build: (config: ProviderConfig, context?: ProviderBuildContext) => Promise<Provider>
   getDiagnostics: (config: ProviderConfig) => Promise<DiagnosticEntry>
 }
 
@@ -102,6 +110,20 @@ export const adapters: Record<ProviderType, ProviderAdapter> = {
       })
     },
     getDiagnostics: async () => ({ type: 'vercel', flags: [] })
+  },
+
+  octopus: {
+    build: async (config, context) => {
+      const { buildOctopusProvider } = await import('../plugins/octopus')
+      type OctopusOptions = NonNullable<Parameters<typeof buildOctopusProvider>[0]>
+      return buildOctopusProvider({
+        options: config.options as OctopusOptions['options'],
+        providerOptions: config.providerOptions as OctopusOptions['providerOptions'],
+        appMetadata: context?.appMetadata
+      })
+    },
+    // The Octopus SDK has no flag-enumeration API.
+    getDiagnostics: async () => ({ type: 'octopus', flags: [] })
   }
 }
 

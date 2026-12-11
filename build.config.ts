@@ -21,6 +21,7 @@ export default defineBuildConfig({
     'posthog-node',
     '@vercel/flags-core',
     '@vercel/flags-core/openfeature',
+    '@octopusdeploy/openfeature-server',
     'nitropack/runtime',
     'h3',
     '#imports',

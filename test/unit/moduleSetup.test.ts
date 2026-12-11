@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Runs the module's setup() directly against a stubbed @nuxt/kit. The
@@ -23,6 +26,7 @@ vi.mock('@nuxt/kit', () => ({
 
 type FakeNuxt = {
   options: {
+    rootDir?: string
     _layers?: Array<{ config?: Record<string, unknown> }>
     runtimeConfig: Record<string, unknown> & { public?: Record<string, unknown> }
   }
@@ -51,6 +55,32 @@ describe('module setup', () => {
     expect(nuxt.options.runtimeConfig.openFeature).toMatchObject({ providers: [{ type: 'env' }], publicFlags: { beta: true } })
     // publicFlags is server-only runtime config; the client sees the route base.
     expect(nuxt.options.runtimeConfig.public).toEqual({ openFeature: { flagRouteBase: '/flags' } })
+  })
+
+  it('captures the host app identity into server-only runtime config', async () => {
+    const rootDir = mkdtempSync(path.join(tmpdir(), 'module-setup-'))
+    try {
+      writeFileSync(path.join(rootDir, 'package.json'), JSON.stringify({ name: '@acme/storefront', version: '3.1.0' }))
+      const mod = await loadModule()
+      const nuxt: FakeNuxt = { options: { rootDir, runtimeConfig: {} } }
+
+      mod.setup({ providers: [{ type: 'octopus' }] }, nuxt)
+
+      expect(nuxt.options.runtimeConfig.openFeature).toMatchObject({ appMetadata: { name: 'acme-storefront', version: '3.1.0' } })
+      expect(JSON.stringify(nuxt.options.runtimeConfig.public)).not.toContain('acme-storefront')
+    }
+    finally {
+      rmSync(rootDir, { recursive: true, force: true })
+    }
+  })
+
+  it('records empty app metadata when the root has no package.json', async () => {
+    const mod = await loadModule()
+    const nuxt: FakeNuxt = { options: { runtimeConfig: {} } }
+
+    mod.setup({ providers: [] }, nuxt)
+
+    expect(nuxt.options.runtimeConfig.openFeature).toMatchObject({ appMetadata: {} })
   })
 
   it('merges layers app-first, matching inline entries by module name or module object', async () => {

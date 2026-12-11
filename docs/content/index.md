@@ -1,7 +1,7 @@
 ---
 seo:
   title: OpenFeature feature flags for Nuxt
-  description: Server-side OpenFeature feature flags for Nuxt 4, with Flagsmith, PostHog, Vercel Flags, env and in-memory providers and request-isolated targeting.
+  description: Server-side OpenFeature feature flags for Nuxt 4, with Flagsmith, PostHog, Vercel Flags, Octopus Deploy, env and in-memory providers and request-isolated targeting.
 ---
 
 ::u-page-hero
@@ -9,7 +9,7 @@ seo:
 Feature flags for Nuxt, evaluated on the server
 
 #description
-Configure Flagsmith, PostHog, Vercel Flags, environment variables or static flags in `nuxt.config.ts`, and read them with one composable, one component or one server helper.
+Configure Flagsmith, PostHog, Vercel Flags, Octopus Deploy, environment variables or static flags in `nuxt.config.ts`, and read them with one composable, one component or one server helper.
 
 #links
   :::u-button
@@ -59,10 +59,10 @@ Configure Flagsmith, PostHog, Vercel Flags, environment variables or static flag
   to: /guide/providers
   ---
   #title
-  Five providers, one API
+  Six providers, one API
 
   #description
-  Flagsmith, PostHog, Vercel Flags, environment variables and in-memory flags. The first provider that knows a flag answers.
+  Flagsmith, PostHog, Vercel Flags, Octopus Deploy, environment variables and in-memory flags. The first provider that knows a flag answers.
   :::
 
   :::u-page-feature

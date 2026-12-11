@@ -20,6 +20,18 @@ describe('diagnostics sanitizeProvider', () => {
     expect(sanitized.configured).toBe(true)
   })
 
+  it('strips the Octopus client identifier and reports only type and configured', () => {
+    const clientIdentifier = 'eyJhbGciOiJIUzI1NiJ9.octopus-client-identifier.sig'
+    const sanitized = sanitizeProvider({
+      type: 'octopus',
+      options: { clientIdentifier, serverUri: 'https://features.octopus.com' },
+      providerOptions: { cacheDurationMs: 30000 }
+    })
+
+    expect(sanitized).toEqual({ type: 'octopus', configured: true })
+    expect(JSON.stringify(sanitized)).not.toContain(clientIdentifier)
+  })
+
   it('strips options from a PostHog provider with apiKey', () => {
     const sanitized = sanitizeProvider({
       type: 'posthog',

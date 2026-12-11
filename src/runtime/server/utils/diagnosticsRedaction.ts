@@ -3,7 +3,7 @@ import type { FlagDefinition } from './envFlags'
 export type DiagnosticFlagDefinition = FlagDefinition & { disabled?: boolean }
 
 export type DiagnosticProviderConfig = {
-  type: 'in-memory' | 'env' | 'flagsmith' | 'posthog' | 'vercel'
+  type: 'in-memory' | 'env' | 'flagsmith' | 'posthog' | 'vercel' | 'octopus'
   envPrefix?: string
   flags?: Record<string, DiagnosticFlagDefinition>
   options?: Record<string, unknown>
