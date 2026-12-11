@@ -70,7 +70,7 @@ type OctopusProviderBuilderOptions = {
 | Setting | Resolution Order | Required | Notes |
 | --- | --- | --- | --- |
 | `clientIdentifier` | `options.clientIdentifier` -> `OCTOPUS_FEATURE_FLAGS_CLIENT_IDENTIFIER` -> `OCTOPUS_FEATUREFLAGS_CLIENTIDENTIFIER` -> `OCTOPUS_CLIENT_IDENTIFIER` | Yes | Trimmed; empty or missing throws during provider construction. Maps cleanly from Octopus Deploy's `Octopus.FeatureFlags.ClientIdentifier` system variable. |
-| `serverUri` | `options.serverUri` -> `OCTOPUS_FEATURE_FLAGS_SERVER_URI` -> `OCTOPUS_SERVER_URI` -> SDK default (`https://features.octopus.com`) | No | Forwarded when non-empty. |
+| `serverUri` | `options.serverUri` -> `OCTOPUS_FEATURE_FLAGS_SERVER_URI` -> SDK default (`https://features.octopus.com`) | No | Forwarded when non-empty. The generic `OCTOPUS_SERVER_URI` is deliberately not read: in an Octopus deployment it can hold the Octopus Deploy server's address, which must never receive the bearer `clientIdentifier` (decision 2026-12-11, `nuxt-openfeature-5fn.2`). |
 | `releaseVersionOverride` | `options.releaseVersionOverride` -> `OCTOPUS_FEATURE_FLAGS_RELEASE_VERSION` -> `undefined` | No | Overrides the release version embedded in the client identifier. |
 | `productMetadata` | `options.productMetadata` -> `options.productName` (+ `options.productVersion`) -> `OCTOPUS_FEATURE_FLAGS_PRODUCT_NAME` (+ `OCTOPUS_FEATURE_FLAGS_PRODUCT_VERSION`) -> auto-detected host app `package.json` (`name` + `version`) -> `'nuxt-openfeature'` | Derived | Instantiated server-side via `new ProductMetadata(name, version?)`. |
 | `cacheDurationMs` | `providerOptions.cacheDurationMs` -> SDK default (`60_000`) | No | Must be a finite number `> 0`; invalid values throw during provider construction. |

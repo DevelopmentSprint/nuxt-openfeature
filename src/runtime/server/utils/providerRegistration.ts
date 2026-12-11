@@ -1,6 +1,6 @@
 import { FirstMatchStrategy, MultiProvider, OpenFeature, type Provider } from '@openfeature/server-sdk'
 
-import { adapters, getAdapter, type ProviderConfig } from './providerAdapters'
+import { adapters, getAdapter, type ProviderBuildContext, type ProviderConfig } from './providerAdapters'
 
 export type ProviderRegistrationConfig = ProviderConfig
 
@@ -22,21 +22,25 @@ const consoleLogger: ProviderLogger = {
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-export const buildProvider = async (config: ProviderRegistrationConfig): Promise<Provider> => {
+export const buildProvider = async (
+  config: ProviderRegistrationConfig,
+  context: ProviderBuildContext = {}
+): Promise<Provider> => {
   const adapter = getAdapter(config.type)
   if (!adapter) {
     // Fail loudly: a typo such as 'flagsmth' must not pass as an empty provider.
     throw new Error(`Unknown OpenFeature provider type "${String(config.type)}". Expected one of: ${Object.keys(adapters).join(', ')}.`)
   }
-  return adapter.build(config)
+  return adapter.build(config, context)
 }
 
 const tryBuildProvider = async (
   config: ProviderRegistrationConfig,
-  logger: ProviderLogger
+  logger: ProviderLogger,
+  context: ProviderBuildContext
 ): Promise<Provider | null> => {
   try {
-    return await buildProvider(config)
+    return await buildProvider(config, context)
   }
   catch (error) {
     logger.warn('OpenFeature provider construction failed; provider will be skipped.', {
@@ -49,7 +53,8 @@ const tryBuildProvider = async (
 
 export const registerProviders = async (
   configs: ProviderRegistrationConfig[],
-  logger: ProviderLogger = consoleLogger
+  logger: ProviderLogger = consoleLogger,
+  context: ProviderBuildContext = {}
 ): Promise<void> => {
   if (configs.length === 0) {
     return
@@ -57,7 +62,7 @@ export const registerProviders = async (
 
   const built: Provider[] = []
   for (const config of configs) {
-    const provider = await tryBuildProvider(config, logger)
+    const provider = await tryBuildProvider(config, logger, context)
     if (provider) {
       built.push(provider)
     }

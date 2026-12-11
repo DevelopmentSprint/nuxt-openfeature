@@ -8,7 +8,7 @@ export type OpenFeatureFlagDefinition = {
   disabled?: boolean
 }
 
-export type OpenFeatureProviderType = 'in-memory' | 'env' | 'flagsmith' | 'posthog' | 'vercel'
+export type OpenFeatureProviderType = 'in-memory' | 'env' | 'flagsmith' | 'posthog' | 'vercel' | 'octopus'
 
 export type OpenFeatureProviderConfig = {
   type: OpenFeatureProviderType

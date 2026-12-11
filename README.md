@@ -8,7 +8,7 @@
 
 **Feature flags for Nuxt 4, evaluated on the server through [OpenFeature](https://openfeature.dev).**
 
-Configure Flagsmith, PostHog, Vercel Flags, environment variables or static flags in `nuxt.config.ts`. Read them anywhere with one composable, one component or one server helper. Provider credentials stay on the server, each request is evaluated with its own context, and a failing provider falls back to the defaults you choose.
+Configure Flagsmith, PostHog, Vercel Flags, Octopus Deploy, environment variables or static flags in `nuxt.config.ts`. Read them anywhere with one composable, one component or one server helper. Provider credentials stay on the server, each request is evaluated with its own context, and a failing provider falls back to the defaults you choose.
 
 **[Read the documentation](https://developmentsprint.github.io/nuxt-openfeature/)**
 

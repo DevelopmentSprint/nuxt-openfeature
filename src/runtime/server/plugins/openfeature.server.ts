@@ -5,6 +5,7 @@ import { registerProviders, type ProviderRegistrationConfig } from '../utils/pro
 
 type OpenFeatureRuntimeConfig = {
   providers?: ProviderRegistrationConfig[]
+  appMetadata?: { name?: string, version?: string }
 }
 
 export default defineNitroPlugin(async (nitroApp) => {
@@ -25,5 +26,5 @@ export default defineNitroPlugin(async (nitroApp) => {
   const moduleConfig = runtimeConfig.openFeature as OpenFeatureRuntimeConfig | undefined
   const providers = moduleConfig?.providers ?? []
 
-  await registerProviders(providers)
+  await registerProviders(providers, undefined, { appMetadata: moduleConfig?.appMetadata })
 })
