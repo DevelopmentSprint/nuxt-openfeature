@@ -41,7 +41,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const config = useRuntimeConfig(event).openFeature as KeyEndpointRuntimeConfig | undefined
-  if (config?.restrictKeyEndpoint && !Object.hasOwn(config.publicFlags ?? {}, flagKey)) {
+  // Restricted unless explicitly opened, even if runtime config lacks the value.
+  if (config?.restrictKeyEndpoint !== false && !Object.hasOwn(config?.publicFlags ?? {}, flagKey)) {
     throw createError({ statusCode: 404, statusMessage: 'Feature flag not found' })
   }
 

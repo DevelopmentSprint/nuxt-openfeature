@@ -29,10 +29,16 @@ export type NormalizedOpenFeatureOptions = {
   }
 }
 
+export type NormalizeContext = {
+  /** `nuxt.options.dev`: diagnostics are served by default only in development. */
+  dev?: boolean
+}
+
 export const normalizeOpenFeatureOptions = (
   moduleOptions: OpenFeatureModuleOptions,
   existingRuntimeOptions?: OpenFeatureModuleOptions,
-  existingPublicOptions?: { flagRouteBase?: string }
+  existingPublicOptions?: { flagRouteBase?: string },
+  context: NormalizeContext = {}
 ): NormalizedOpenFeatureOptions => {
   const flagRouteBase = normalizeFlagRouteBase(moduleOptions.flagRouteBase || existingPublicOptions?.flagRouteBase)
   const existingProviders = existingRuntimeOptions?.providers ?? []
@@ -44,11 +50,12 @@ export const normalizeOpenFeatureOptions = (
       providers,
       publicFlags: moduleOptions.publicFlags ?? existingRuntimeOptions?.publicFlags ?? {},
       flagRouteBase,
-      // Deprecated open defaults; the next minor release flips both.
+      // Secure by default: diagnostics only in development, and the single-key
+      // endpoint limited to publicFlags. Both can be opened explicitly.
       diagnostics: {
-        enabled: moduleOptions.diagnostics?.enabled ?? existingRuntimeOptions?.diagnostics?.enabled ?? true
+        enabled: moduleOptions.diagnostics?.enabled ?? existingRuntimeOptions?.diagnostics?.enabled ?? context.dev === true
       },
-      restrictKeyEndpoint: moduleOptions.restrictKeyEndpoint ?? existingRuntimeOptions?.restrictKeyEndpoint ?? false
+      restrictKeyEndpoint: moduleOptions.restrictKeyEndpoint ?? existingRuntimeOptions?.restrictKeyEndpoint ?? true
     },
     public: {
       flagRouteBase,
@@ -132,35 +139,6 @@ export const readLayerOpenFeatureOptions = (
     return keyed
   }
   return mergeOpenFeatureLayerOptions([...inline, keyed])
-}
-
-/**
- * The open endpoint defaults are deprecated and flip to secure defaults in the
- * next minor release. Warn on every build that relies on them so the change
- * is never a surprise.
- */
-export const warnDeprecatedEndpointDefaults = (
-  options: OpenFeatureModuleOptions,
-  existingRuntime: OpenFeatureModuleOptions,
-  flagRouteBase: string,
-  logger: { warn: (message: string) => void }
-): void => {
-  if ((options.diagnostics?.enabled ?? existingRuntime.diagnostics?.enabled) === undefined) {
-    logger.warn(
-      `DEPRECATED: ${flagRouteBase}/diagnostics is served without authentication because `
-      + '`openFeature.diagnostics.enabled` is not set. The next minor release disables it outside '
-      + 'development by default. Set `diagnostics: { enabled: false }` (recommended for production) '
-      + 'or `true` to keep it, and protect it with your own middleware.'
-    )
-  }
-  if ((options.restrictKeyEndpoint ?? existingRuntime.restrictKeyEndpoint) === undefined) {
-    logger.warn(
-      `DEPRECATED: ${flagRouteBase}/:key evaluates any flag your providers know, including ones `
-      + 'not in `publicFlags`, because `openFeature.restrictKeyEndpoint` is not set. The next minor '
-      + 'release defaults it to `true`. Set `restrictKeyEndpoint: true` (recommended) or `false` to keep '
-      + 'the current behaviour.'
-    )
-  }
 }
 
 export { DEFAULT_FLAG_ROUTE_BASE }

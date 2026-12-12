@@ -6,14 +6,12 @@ import {
   addServerImportsDir,
   addServerPlugin,
   createResolver,
-  defineNuxtModule,
-  useLogger
+  defineNuxtModule
 } from '@nuxt/kit'
 import {
   mergeOpenFeatureLayerOptions,
   normalizeOpenFeatureOptions,
-  readLayerOpenFeatureOptions,
-  warnDeprecatedEndpointDefaults
+  readLayerOpenFeatureOptions
 } from './utils/options'
 import { readAppMetadata } from './utils/appMetadata'
 import type { OpenFeatureModuleOptions, OpenFeatureProviderConfig } from './types'
@@ -57,10 +55,8 @@ const OpenFeatureModule = defineNuxtModule<OpenFeatureModuleOptions>({
     const layered = layers.map(layer => readLayerOpenFeatureOptions(layer, isOwnModule))
     const layerMerged = mergeOpenFeatureLayerOptions(layers.length > 0 ? layered : [moduleOptions])
 
-    const normalized = normalizeOpenFeatureOptions(layerMerged, existingRuntime, existingPublic)
+    const normalized = normalizeOpenFeatureOptions(layerMerged, existingRuntime, existingPublic, { dev: nuxt.options.dev })
     const flagRouteBase = normalized.public.flagRouteBase
-
-    warnDeprecatedEndpointDefaults(layerMerged, existingRuntime, flagRouteBase, useLogger('nuxt-openfeature'))
 
     addImportsDir(resolver.resolve('./runtime/composables'))
     addServerImportsDir(resolver.resolve('./runtime/server/utils'))

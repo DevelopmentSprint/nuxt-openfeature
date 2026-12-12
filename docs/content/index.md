@@ -34,8 +34,8 @@ Configure Flagsmith, PostHog, Vercel Flags, Octopus Deploy, environment variable
 ::
 
 ::u-page-section
-  :::warning{title="Deprecated endpoint defaults"}
-  The open defaults for `GET {flagRouteBase}/:key` and the diagnostics route are deprecated and become secure in the next minor release. Set `restrictKeyEndpoint` and `diagnostics.enabled` now. See [Upgrading](/getting-started/upgrading).
+  :::note{title="Secure endpoint defaults in 0.4"}
+  `GET {flagRouteBase}/:key` now serves only `publicFlags` keys, and the diagnostics route is off outside development. See [Upgrading](/getting-started/upgrading).
   :::
 ::
 
