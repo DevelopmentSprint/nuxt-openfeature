@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0
+
+### Minor Changes
+
+- a14bd1c: Add an Octopus Deploy feature flags provider (`type: 'octopus'`), backed by the optional peer `@octopusdeploy/openfeature-server`. The client identifier is read from `OCTOPUS_FEATURE_FLAGS_CLIENT_IDENTIFIER` (or `options.clientIdentifier`), is redacted from every SDK log line, and never reaches public config or diagnostics. The host app's `package.json` name and version are captured at build time and reported to Octopus as product metadata.
+  
+  **Breaking:** `engines.node` is now `>=22.0.0` (was `>=20.19.0`). Node 20 is end of life, and the Octopus SDK requires Node 22.
+- f31c137: **Breaking:** the endpoint defaults deprecated in 0.3 are now secure.
+  
+  - `restrictKeyEndpoint` defaults to `true`: `GET {flagRouteBase}/:key` returns `404` for keys outside `publicFlags`. Set `restrictKeyEndpoint: false` to evaluate any key again.
+  - `diagnostics.enabled` defaults to `true` under `nuxt dev` and `false` in production builds. Set it to `true` (behind your own auth) to keep the route in production.
+  - Both handlers stay closed when runtime config lacks the setting, and the `DEPRECATED` build warnings are removed.
+  
+  `useFeatureFlag`, `useFeatureFlags` and `<FeatureFlag>` read the batch endpoint and are unaffected.
+
 ## 0.3.2
 
 ### Patch Changes
