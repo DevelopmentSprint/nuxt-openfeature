@@ -32,10 +32,10 @@ Translate PRD intent and architecture constraints into concrete module behavior.
 
 5. Diagnostics and introspection
 - Exposes diagnostics endpoint(s) safe for development and operations.
-- Diagnostics can be disabled (`diagnostics.enabled`) and the single-key
-  endpoint can be restricted to `publicFlags` (`restrictKeyEndpoint`). Leaving
-  either unset logs a deprecation warning; the next minor release defaults both
-  to the secure setting.
+- Diagnostics are served by default only in development (`nuxt dev`); set
+  `diagnostics.enabled` to override. The single-key endpoint serves only
+  `publicFlags` keys by default; set `restrictKeyEndpoint: false` to let it
+  evaluate any key the providers know.
 
 ## Acceptance Signals
 

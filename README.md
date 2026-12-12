@@ -12,12 +12,10 @@ Configure Flagsmith, PostHog, Vercel Flags, Octopus Deploy, environment variable
 
 **[Read the documentation](https://developmentsprint.github.io/nuxt-openfeature/)**
 
-> [!WARNING]
-> **Deprecated defaults.** `GET {flagRouteBase}/:key` evaluates any flag and the
-> diagnostics route is served without authentication by default. Both defaults
-> are deprecated and become secure in the next minor release. Set
-> `restrictKeyEndpoint: true` and `diagnostics: { enabled: false }` (or `true`
-> behind your own auth) now. See the
+> [!IMPORTANT]
+> **0.4 makes the endpoints secure by default.** `GET {flagRouteBase}/:key`
+> now serves only `publicFlags` keys, and the diagnostics route is off outside
+> development. See the
 > [upgrade guide](https://developmentsprint.github.io/nuxt-openfeature/getting-started/upgrading).
 
 ## Quick start

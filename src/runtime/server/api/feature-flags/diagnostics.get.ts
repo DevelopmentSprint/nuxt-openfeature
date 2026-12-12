@@ -14,8 +14,9 @@ export default defineEventHandler(async (event) => {
   const moduleConfig = runtimeConfig.openFeature as DiagnosticsRuntimeConfig | undefined
 
   // Checked per request (not only at build time) so a runtime override such as
-  // NUXT_OPEN_FEATURE_DIAGNOSTICS_ENABLED=false turns the route off.
-  if (moduleConfig?.diagnostics?.enabled === false) {
+  // NUXT_OPEN_FEATURE_DIAGNOSTICS_ENABLED=false turns the route off. Served only
+  // when explicitly enabled, even if runtime config lacks the value.
+  if (moduleConfig?.diagnostics?.enabled !== true) {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
   }
 

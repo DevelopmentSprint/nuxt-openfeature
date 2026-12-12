@@ -27,6 +27,7 @@ vi.mock('@nuxt/kit', () => ({
 type FakeNuxt = {
   options: {
     rootDir?: string
+    dev?: boolean
     _layers?: Array<{ config?: Record<string, unknown> }>
     runtimeConfig: Record<string, unknown> & { public?: Record<string, unknown> }
   }
@@ -118,17 +119,26 @@ describe('module setup', () => {
       other: 'kept',
       openFeature: { flagRouteBase: '/from-runtime' }
     })
-    // Both endpoint options are set explicitly, so no deprecation warning.
+    // The module no longer warns about endpoint defaults.
     expect(kit.warn).not.toHaveBeenCalled()
   })
 
-  it('warns about the deprecated open endpoint defaults when the layers leave them unset', async () => {
+  it('applies the secure endpoint defaults in a production build, without warnings', async () => {
     const mod = await loadModule()
-    const nuxt: FakeNuxt = { options: { _layers: [{ config: {} }], runtimeConfig: {} } }
+    const nuxt: FakeNuxt = { options: { dev: false, _layers: [{ config: {} }], runtimeConfig: {} } }
 
     mod.setup({}, nuxt)
 
-    expect(kit.warn).toHaveBeenCalledTimes(2)
-    expect(kit.warn.mock.calls.map(([message]) => message).join('\n')).toMatch(/DEPRECATED: \/api\/feature-flags\/diagnostics/)
+    expect(nuxt.options.runtimeConfig.openFeature).toMatchObject({ restrictKeyEndpoint: true, diagnostics: { enabled: false } })
+    expect(kit.warn).not.toHaveBeenCalled()
+  })
+
+  it('serves diagnostics by default under nuxt dev', async () => {
+    const mod = await loadModule()
+    const nuxt: FakeNuxt = { options: { dev: true, _layers: [{ config: {} }], runtimeConfig: {} } }
+
+    mod.setup({}, nuxt)
+
+    expect(nuxt.options.runtimeConfig.openFeature).toMatchObject({ restrictKeyEndpoint: true, diagnostics: { enabled: true } })
   })
 })

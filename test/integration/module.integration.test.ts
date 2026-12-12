@@ -21,6 +21,8 @@ describe('nuxt-openfeature module integration', () => {
       const openFeatureRuntime = nuxt.options.runtimeConfig.openFeature as {
         providers?: unknown[]
         publicFlags?: Record<string, unknown>
+        restrictKeyEndpoint?: boolean
+        diagnostics?: { enabled?: boolean }
       }
       const publicRuntime = nuxt.options.runtimeConfig.public?.openFeature as {
         flagRouteBase?: string
@@ -29,6 +31,9 @@ describe('nuxt-openfeature module integration', () => {
       expect(openFeatureRuntime.providers?.length).toBeGreaterThan(0)
       expect(openFeatureRuntime.publicFlags?.['beneficiaries-enabled']).toBe(true)
       expect(publicRuntime.flagRouteBase).toBe('/api/feature-flags')
+      // A production build (dev: false) gets the secure endpoint defaults.
+      expect(openFeatureRuntime.restrictKeyEndpoint).toBe(true)
+      expect(openFeatureRuntime.diagnostics).toEqual({ enabled: false })
 
       const pluginPaths = nuxt.options.plugins.map((plugin) => {
         if (typeof plugin === 'string') {

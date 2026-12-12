@@ -34,11 +34,9 @@ export type OpenFeatureClientContextOptions = {
 
 export type OpenFeatureDiagnosticsOptions = {
   /**
-   * Serve `GET {flagRouteBase}/diagnostics`. Defaults to `true`.
-   *
-   * @deprecated Relying on the default is deprecated. The next minor release
-   * disables diagnostics outside development unless this is `true`. Set it
-   * explicitly now.
+   * Serve `GET {flagRouteBase}/diagnostics`. Defaults to `true` in development
+   * (`nuxt dev`) and `false` in production builds. The route has no
+   * authentication of its own: protect it before enabling it in production.
    */
   enabled?: boolean
 }
@@ -51,10 +49,8 @@ export type OpenFeatureModuleOptions = {
   diagnostics?: OpenFeatureDiagnosticsOptions
   /**
    * Limit `GET {flagRouteBase}/:key` to keys listed in `publicFlags`; other
-   * keys return 404. Defaults to `false` (any key the providers know).
-   *
-   * @deprecated Relying on the default is deprecated. The next minor release
-   * defaults this to `true`. Set it explicitly now.
+   * keys return 404. Defaults to `true`. Set `false` to let the endpoint
+   * evaluate any key your providers know.
    */
   restrictKeyEndpoint?: boolean
 }

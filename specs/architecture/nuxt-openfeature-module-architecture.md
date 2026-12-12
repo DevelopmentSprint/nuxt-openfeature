@@ -69,8 +69,9 @@ Hard rule: server secrets and provider credentials must never be copied into `ru
 - Client-supplied traits cannot override reserved keys (`targetingKey`) or
   prototype keys; trusted server context always wins.
 - Endpoints beyond the public flag map (single-key lookup, diagnostics) can be
-  restricted by configuration. The current open defaults are deprecated and
-  become restricted by default in the next minor release.
+  restricted by configuration. They are restricted by default: the single-key
+  lookup serves only `publicFlags` keys, and diagnostics are served only in
+  development unless explicitly enabled.
 
 ## Test Architecture Requirements
 
